@@ -1,8 +1,6 @@
-
 import 'package:depi_final_project/core/constant/app_fonts.dart';
 import 'package:depi_final_project/utils/app_colors.dart';
 import 'package:flutter/material.dart';
-
 
 class AppTheme {
   static ThemeData get darkTheme => ThemeData(
@@ -57,7 +55,9 @@ class AppTheme {
       ),
 
       errorBorder: OutlineInputBorder(
-        borderSide: BorderSide.none,
+        borderSide: BorderSide(
+          color: AppColors.errorColor,
+        ),
         borderRadius: BorderRadius.circular(16),
       ),
 
@@ -66,6 +66,11 @@ class AppTheme {
           color: AppColors.errorColor,
         ),
         borderRadius: BorderRadius.circular(16),
+      ),
+
+      errorStyle: TextStyle(
+        color: AppColors.errorColor,
+        fontSize: 12,
       ),
     ),
   );

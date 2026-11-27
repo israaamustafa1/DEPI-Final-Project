@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "35378586557",
+    "project_id": "ravex-28b8c",
+    "storage_bucket": "ravex-28b8c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:35378586557:android:5b0ce8b16cf6fe97c828d4",
+        "android_client_info": {
+          "package_name": "com.example.depi_final_project"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyChGdRwAyToQqTL8-Ow-iNS355ceQIuUag"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
