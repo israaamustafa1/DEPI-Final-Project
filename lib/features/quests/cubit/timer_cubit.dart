@@ -3,7 +3,12 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-enum TimerStatus { idle, running, paused, finished }
+enum TimerStatus {
+  idle,
+  running,
+  paused,
+  finished,
+}
 
 class TimerState {
   final int remainingSeconds;
@@ -31,12 +36,19 @@ class TimerState {
 }
 
 class TimerCubit extends Cubit<TimerState> {
-  TimerCubit({this.initialSeconds = 25 * 60})
-      : assert(initialSeconds > 0),
+  TimerCubit({
+    this.initialSeconds = 25 * 60,
+    int? restoredSeconds,
+    TimerStatus restoredStatus = TimerStatus.idle,
+  })  : assert(initialSeconds > 0),
+        assert((restoredSeconds ?? initialSeconds) >= 0),
+        _restartSeconds = initialSeconds,
         super(
           TimerState(
-            remainingSeconds: initialSeconds,
-            status: TimerStatus.idle,
+            remainingSeconds: restoredSeconds ?? initialSeconds,
+            status: restoredStatus == TimerStatus.running
+                ? TimerStatus.paused
+                : restoredStatus,
           ),
         );
 
@@ -44,12 +56,35 @@ class TimerCubit extends Cubit<TimerState> {
 
   Timer? _ticker;
 
-  // المدة الحالية التي سيعود إليها Restart.
-  late int _restartSeconds = initialSeconds;
+  int _restartSeconds;
 
   bool get canReset =>
       state.status != TimerStatus.idle ||
       state.remainingSeconds != initialSeconds;
+
+  void restore({
+    required int remainingSeconds,
+    required TimerStatus status,
+  }) {
+    _ticker?.cancel();
+
+    final safeSeconds =
+        remainingSeconds < 0 ? 0 : remainingSeconds;
+
+    _restartSeconds =
+        safeSeconds == 0 ? initialSeconds : safeSeconds;
+
+    emit(
+      TimerState(
+        remainingSeconds: safeSeconds,
+        status: safeSeconds == 0
+            ? TimerStatus.finished
+            : status == TimerStatus.running
+                ? TimerStatus.paused
+                : status,
+      ),
+    );
+  }
 
   void start() {
     if (state.status != TimerStatus.idle) return;
@@ -74,7 +109,6 @@ class TimerCubit extends Cubit<TimerState> {
     _run();
   }
 
-  // يرجع للمدة الأصلية للمهمة.
   void reset() {
     _ticker?.cancel();
 
@@ -88,7 +122,6 @@ class TimerCubit extends Cubit<TimerState> {
     );
   }
 
-  // يرجع للمدة الحالية بعد إضافة الوقت.
   void restart() {
     _ticker?.cancel();
 
@@ -102,18 +135,15 @@ class TimerCubit extends Cubit<TimerState> {
     _run();
   }
 
-  // المستخدم هو اللي بيحدد الوقت اللي عايز يضيفه.
   void addTime({
     int hours = 0,
     int minutes = 0,
   }) {
     if (hours < 0 || minutes < 0 || minutes > 59) return;
 
-    final addedSeconds = (hours * 3600) + (minutes * 60);
+    final addedSeconds = hours * 3600 + minutes * 60;
 
     if (addedSeconds <= 0) return;
-
-    final nextRemaining = state.remainingSeconds + addedSeconds;
 
     _restartSeconds += addedSeconds;
 
@@ -123,7 +153,7 @@ class TimerCubit extends Cubit<TimerState> {
 
     emit(
       TimerState(
-        remainingSeconds: nextRemaining,
+        remainingSeconds: state.remainingSeconds + addedSeconds,
         status: nextStatus,
       ),
     );
@@ -144,6 +174,8 @@ class TimerCubit extends Cubit<TimerState> {
     _ticker = Timer.periodic(
       const Duration(seconds: 1),
       (_) {
+        if (isClosed) return;
+
         final next = state.remainingSeconds - 1;
 
         if (next <= 0) {

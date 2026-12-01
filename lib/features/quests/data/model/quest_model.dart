@@ -52,6 +52,11 @@ class QuestModel {
   final DateTime? completedAt;
   final DateTime createdAt;
 
+  // Timer persistence fields
+  final int remainingSeconds;
+  final String timerStatus;
+  final DateTime? timerUpdatedAt;
+
   QuestModel({
     required this.id,
     required this.uid,
@@ -64,12 +69,19 @@ class QuestModel {
     required this.status,
     this.completedAt,
     required this.createdAt,
-  }) : assert(durationMinutes > 0);
+    int? remainingSeconds,
+    this.timerStatus = 'idle',
+    this.timerUpdatedAt,
+  })  : remainingSeconds =
+            remainingSeconds ?? durationMinutes * 60,
+        assert(durationMinutes > 0),
+        assert((remainingSeconds ?? durationMinutes * 60) >= 0);
 
   bool get isCompleted => status == QuestStatus.completed;
 
   QuestModel copyWith({
     String? id,
+    String? uid,
     String? title,
     String? description,
     QuestDifficulty? difficulty,
@@ -78,10 +90,14 @@ class QuestModel {
     DateTime? dueDate,
     QuestStatus? status,
     DateTime? completedAt,
+    DateTime? createdAt,
+    int? remainingSeconds,
+    String? timerStatus,
+    DateTime? timerUpdatedAt,
   }) {
     return QuestModel(
       id: id ?? this.id,
-      uid: uid,
+      uid: uid ?? this.uid,
       title: title ?? this.title,
       description: description ?? this.description,
       difficulty: difficulty ?? this.difficulty,
@@ -90,7 +106,10 @@ class QuestModel {
       dueDate: dueDate ?? this.dueDate,
       status: status ?? this.status,
       completedAt: completedAt ?? this.completedAt,
-      createdAt: createdAt,
+      createdAt: createdAt ?? this.createdAt,
+      remainingSeconds: remainingSeconds ?? this.remainingSeconds,
+      timerStatus: timerStatus ?? this.timerStatus,
+      timerUpdatedAt: timerUpdatedAt ?? this.timerUpdatedAt,
     );
   }
 
@@ -109,6 +128,13 @@ class QuestModel {
           ? null
           : Timestamp.fromDate(completedAt!),
       'createdAt': Timestamp.fromDate(createdAt),
+
+      // Timer persistence
+      'remainingSeconds': remainingSeconds,
+      'timerStatus': timerStatus,
+      'timerUpdatedAt': timerUpdatedAt == null
+          ? null
+          : Timestamp.fromDate(timerUpdatedAt!),
     };
   }
 
@@ -130,6 +156,8 @@ class QuestModel {
     final rawDifficulty = json['difficulty'];
     final rawStatus = json['status'];
 
+    final duration = _readInt(json['durationMinutes'], 25);
+
     return QuestModel(
       id: json['id']?.toString() ?? '',
       uid: json['uid']?.toString() ?? '',
@@ -140,9 +168,7 @@ class QuestModel {
         orElse: () => QuestDifficulty.medium,
       ),
       xp: _readInt(json['xp'], 20),
-      durationMinutes: _readInt(json['durationMinutes'], 25) > 0
-          ? _readInt(json['durationMinutes'], 25)
-          : 25,
+      durationMinutes: duration > 0 ? duration : 25,
       dueDate: _readDate(json['dueDate'], now),
       status: QuestStatus.values.firstWhere(
         (s) => s.name == rawStatus,
@@ -152,6 +178,16 @@ class QuestModel {
           ? null
           : _readDate(json['completedAt'], now),
       createdAt: _readDate(json['createdAt'], now),
+
+      // Old quests remain compatible.
+      remainingSeconds: _readInt(
+        json['remainingSeconds'],
+        (duration > 0 ? duration : 25) * 60,
+      ),
+      timerStatus: json['timerStatus']?.toString() ?? 'idle',
+      timerUpdatedAt: json['timerUpdatedAt'] == null
+          ? null
+          : _readDate(json['timerUpdatedAt'], now),
     );
   }
 }

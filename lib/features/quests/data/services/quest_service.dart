@@ -29,35 +29,33 @@ class QuestCompletionResult {
 class QuestService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
-  // XP required to reach each level.
   static const List<int> _levelThresholds = [
-    0,      // Level 1
-    100,    // Level 2
-    250,    // Level 3
-    450,    // Level 4
-    700,    // Level 5
-    1000,   // Level 6
-    1400,   // Level 7
-    1900,   // Level 8
-    2500,   // Level 9
-    3200,   // Level 10
-    4000,   // Level 11
-    4900,   // Level 12
-    5900,   // Level 13
-    7000,   // Level 14
-    8200,   // Level 15
-    9500,   // Level 16
-    10900,  // Level 17
-    12400,  // Level 18
-    14000,  // Level 19
-    15700,  // Level 20
+    0,
+    100,
+    250,
+    450,
+    700,
+    1000,
+    1400,
+    1900,
+    2500,
+    3200,
+    4000,
+    4900,
+    5900,
+    7000,
+    8200,
+    9500,
+    10900,
+    12400,
+    14000,
+    15700,
   ];
 
   CollectionReference<Map<String, dynamic>> _col(String uid) {
     return _db.collection('users').doc(uid).collection('quests');
   }
 
-  // Calculate level using total XP.
   int _calculateLevel(int totalXp) {
     int level = 1;
 
@@ -72,7 +70,6 @@ class QuestService {
     return level;
   }
 
-  // Build the result returned after completing a quest.
   QuestCompletionResult _buildCompletionResult({
     required int xpEarned,
     required int totalXp,
@@ -114,6 +111,8 @@ class QuestService {
     final newQuest = quest.copyWith(
       id: doc.id,
       xp: quest.difficulty.xp,
+      remainingSeconds: quest.durationMinutes * 60,
+      timerStatus: 'idle',
     );
 
     await doc.set(newQuest.toJson());
@@ -125,7 +124,6 @@ class QuestService {
       return snap.docs.map((doc) {
         final data = doc.data();
 
-        // Firestore document ID is the source of truth.
         data['id'] = doc.id;
 
         return QuestModel.fromJson(data);
@@ -133,7 +131,7 @@ class QuestService {
     });
   }
 
-  // Update an existing quest.
+  // Update an existing active quest.
   Future<void> updateQuest(QuestModel quest) async {
     _validateDuration(quest.durationMinutes);
     _validateTitle(quest.title);
@@ -149,36 +147,94 @@ class QuestService {
 
       final originalData = snapshot.data()!;
 
-      final originalStatus = QuestStatus.values.firstWhere(
-        (s) => s.name == originalData['status'],
-        orElse: () => QuestStatus.pending,
-      );
+      final originalStatus =
+          originalData['status']?.toString() ?? 'pending';
 
-      final originalDifficulty = QuestDifficulty.values.firstWhere(
-        (d) => d.name == originalData['difficulty'],
-        orElse: () => QuestDifficulty.medium,
-      );
+      // Completed quests cannot be edited at all.
+      if (originalStatus == QuestStatus.completed.name) {
+        throw Exception('Completed quests cannot be edited.');
+      }
 
-      final originalXp =
-          (originalData['xp'] as num?)?.toInt() ??
-          originalDifficulty.xp;
+      final oldDurationMinutes =
+          (originalData['durationMinutes'] as num?)?.toInt() ?? 25;
 
-      // Completed quests cannot change their difficulty or XP.
-      final difficulty = originalStatus == QuestStatus.completed
-          ? originalDifficulty
-          : quest.difficulty;
+      final oldDurationSeconds = oldDurationMinutes * 60;
 
-      final xp = originalStatus == QuestStatus.completed
-          ? originalXp
-          : difficulty.xp;
+      final oldRemainingSeconds =
+          (originalData['remainingSeconds'] as num?)?.toInt() ??
+          oldDurationSeconds;
+
+      final oldTimerStatus =
+          originalData['timerStatus']?.toString() ?? 'idle';
+
+      int newRemainingSeconds = oldRemainingSeconds;
+
+      // If duration changes, preserve the elapsed time.
+      if (quest.durationMinutes != oldDurationMinutes) {
+        final elapsedSeconds =
+            oldDurationSeconds - oldRemainingSeconds;
+
+        newRemainingSeconds =
+            (quest.durationMinutes * 60 - elapsedSeconds)
+                .clamp(0, 2147483647);
+      }
 
       transaction.update(questRef, {
         'title': quest.title.trim(),
         'description': quest.description.trim(),
-        'difficulty': difficulty.name,
-        'xp': xp,
+        'difficulty': quest.difficulty.name,
+        'xp': quest.difficulty.xp,
         'durationMinutes': quest.durationMinutes,
         'dueDate': Timestamp.fromDate(quest.dueDate),
+        'remainingSeconds': newRemainingSeconds,
+        'timerStatus': oldTimerStatus,
+      });
+    });
+  }
+
+  // Save the current timer state.
+  Future<void> saveTimerState({
+    required String uid,
+    required String questId,
+    required int remainingSeconds,
+    required String timerStatus,
+  }) async {
+    if (remainingSeconds < 0) {
+      throw Exception('Remaining time cannot be negative.');
+    }
+
+    const allowedStatuses = {
+      'idle',
+      'running',
+      'paused',
+      'finished',
+    };
+
+    if (!allowedStatuses.contains(timerStatus)) {
+      throw Exception('Invalid timer status.');
+    }
+
+    final questRef = _col(uid).doc(questId);
+
+    await _db.runTransaction((transaction) async {
+      final snapshot = await transaction.get(questRef);
+
+      if (!snapshot.exists) {
+        throw Exception('Quest not found.');
+      }
+
+      final data = snapshot.data()!;
+
+      if (data['status'] == QuestStatus.completed.name) {
+        throw Exception(
+          'Cannot update the timer of a completed quest.',
+        );
+      }
+
+      transaction.update(questRef, {
+        'remainingSeconds': remainingSeconds,
+        'timerStatus': timerStatus,
+        'timerUpdatedAt': Timestamp.now(),
       });
     });
   }
@@ -232,7 +288,7 @@ class QuestService {
 
         final oldLevel = _calculateLevel(currentTotalXp);
 
-        // Do not award XP twice.
+        // Prevent duplicate XP awards.
         if (questData['status'] == QuestStatus.completed.name) {
           return _buildCompletionResult(
             xpEarned: 0,
@@ -242,7 +298,6 @@ class QuestService {
           );
         }
 
-        // Read difficulty and use its XP as the source of truth.
         final difficulty = QuestDifficulty.values.firstWhere(
           (d) => d.name == questData['difficulty'],
           orElse: () => QuestDifficulty.medium,
@@ -253,12 +308,14 @@ class QuestService {
         final newTotalXp = currentTotalXp + questXp;
         final newLevel = _calculateLevel(newTotalXp);
 
-        // Mark the quest as completed.
+        // Complete the quest and stop its timer.
         transaction.update(questRef, {
           'status': QuestStatus.completed.name,
           'completedAt': Timestamp.now(),
           'xp': questXp,
           'difficulty': difficulty.name,
+          'timerStatus': 'paused',
+          'timerUpdatedAt': Timestamp.now(),
         });
 
         // Update user XP and level atomically.

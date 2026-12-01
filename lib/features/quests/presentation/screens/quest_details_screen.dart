@@ -1,8 +1,11 @@
 
+import 'dart:async';
+
 import 'package:depi_final_project/features/quests/cubit/quest_cubit.dart';
 import 'package:depi_final_project/features/quests/cubit/quest_state.dart';
 import 'package:depi_final_project/features/quests/cubit/timer_cubit.dart';
 import 'package:depi_final_project/features/quests/data/model/quest_model.dart';
+import 'package:depi_final_project/features/quests/data/services/timer_storage.dart';
 import 'package:depi_final_project/features/quests/presentation/screens/create_quest_screen.dart';
 import 'package:depi_final_project/features/quests/presentation/screens/quest_completed_screen.dart';
 import 'package:depi_final_project/features/quests/presentation/widgets/status_chip.dart';
@@ -23,7 +26,8 @@ class QuestDetailsScreen extends StatefulWidget {
   final String questId;
 
   @override
-  State<QuestDetailsScreen> createState() => _QuestDetailsScreenState();
+  State<QuestDetailsScreen> createState() =>
+      _QuestDetailsScreenState();
 }
 
 class _QuestDetailsScreenState extends State<QuestDetailsScreen> {
@@ -65,6 +69,7 @@ class _QuestDetailsScreenState extends State<QuestDetailsScreen> {
     );
 
     if (ok == true && mounted) {
+      await TimerStorage.clear(widget.questId);
       cubit.deleteQuest(widget.questId);
     }
   }
@@ -83,8 +88,41 @@ class _QuestDetailsScreenState extends State<QuestDetailsScreen> {
     );
   }
 
-  void _completeQuest(BuildContext context) {
+  Future<void> _completeQuest(BuildContext context) async {
     if (_isCompleting || _hasNavigatedToCompletion) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surfaceContainerColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        title: const Text(
+          'Complete quest?',
+          style: TextStyle(color: AppColors.whiteColor),
+        ),
+        content: const Text(
+          'Are you sure you want to complete this quest and claim its XP?',
+          style: TextStyle(color: AppColors.offWhite),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text(
+              'Complete',
+              style: TextStyle(color: AppColors.tertiaryColor),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
 
     setState(() {
       _isCompleting = true;
@@ -129,6 +167,8 @@ class _QuestDetailsScreenState extends State<QuestDetailsScreen> {
     }
 
     _hasNavigatedToCompletion = true;
+
+    TimerStorage.clear(widget.questId);
 
     Navigator.pushReplacement(
       context,
@@ -451,26 +491,180 @@ class _FocusTimerCard extends StatefulWidget {
   State<_FocusTimerCard> createState() => _FocusTimerCardState();
 }
 
-class _FocusTimerCardState extends State<_FocusTimerCard> {
+class _FocusTimerCardState extends State<_FocusTimerCard>
+    with WidgetsBindingObserver {
   final _hoursController = TextEditingController();
   final _minutesController = TextEditingController();
 
+  TimerCubit? _timerCubit;
+  QuestCubit? _questCubit;
+
+  Timer? _localSaveTimer;
+
+  bool _didInitialize = false;
+  bool _isRestoring = true;
+
+  DateTime _lastFirestoreSave =
+      DateTime.fromMillisecondsSinceEpoch(0);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    if (_didInitialize) return;
+    _didInitialize = true;
+
+    _timerCubit = context.read<TimerCubit>();
+    _questCubit = context.read<QuestCubit>();
+
+    WidgetsBinding.instance.addObserver(this);
+
+    _restoreTimer();
+
+    // حفظ محلي دوري كل 5 ثوانٍ.
+    _localSaveTimer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) {
+        if (!_isRestoring) {
+          _persistTimer();
+        }
+      },
+    );
+  }
+
+  Future<void> _restoreTimer() async {
+    final timer = _timerCubit;
+    if (timer == null) return;
+
+    try {
+      final localSeconds =
+          await TimerStorage.getRemainingSeconds(widget.quest.id);
+
+      final localStatus =
+          await TimerStorage.getStatus(widget.quest.id);
+
+      if (!mounted) return;
+
+      final seconds =
+          localSeconds ?? widget.quest.remainingSeconds;
+
+      final savedStatus =
+          localStatus ?? widget.quest.timerStatus;
+
+      final status = TimerStatus.values.firstWhere(
+        (value) => value.name == savedStatus,
+        orElse: () => TimerStatus.idle,
+      );
+
+      timer.restore(
+        remainingSeconds: seconds,
+        status: status,
+      );
+    } catch (_) {
+      if (!mounted) return;
+
+      timer.restore(
+        remainingSeconds: widget.quest.remainingSeconds,
+        status: TimerStatus.paused,
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isRestoring = false;
+        });
+      }
+    }
+
+    if (mounted) {
+      await _persistTimer(forceFirestore: true);
+    }
+  }
+
+  Future<void> _persistTimer({
+    bool forceFirestore = false,
+  }) async {
+    final timer = _timerCubit;
+    final questCubit = _questCubit;
+
+    if (timer == null || timer.isClosed || _isRestoring) return;
+
+    final currentState = timer.state;
+
+    try {
+      await TimerStorage.save(
+        questId: widget.quest.id,
+        remainingSeconds: currentState.remainingSeconds,
+        status: currentState.status.name,
+      );
+    } catch (_) {
+      // فشل التخزين المحلي لا يوقف التايمر.
+    }
+
+    if (questCubit == null || !questCubit.isLoggedIn) return;
+
+    final now = DateTime.now();
+
+    final shouldSaveFirestore = forceFirestore ||
+        now.difference(_lastFirestoreSave).inSeconds >= 30;
+
+    if (!shouldSaveFirestore) return;
+
+    _lastFirestoreSave = now;
+
+    await questCubit.saveTimerState(
+      questId: widget.quest.id,
+      remainingSeconds: currentState.remainingSeconds,
+      timerStatus: currentState.status.name,
+    );
+  }
+
+  void _performTimerAction(VoidCallback action) {
+    if (_isRestoring || widget.quest.isCompleted) return;
+
+    action();
+
+    _persistTimer(forceFirestore: true);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      final timer = _timerCubit;
+
+      if (timer != null &&
+          !timer.isClosed &&
+          timer.state.status == TimerStatus.running) {
+        timer.pause();
+      }
+
+      _persistTimer(forceFirestore: true);
+    }
+  }
+
   @override
   void dispose() {
+    _localSaveTimer?.cancel();
+
+    WidgetsBinding.instance.removeObserver(this);
+
+    _persistTimer(forceFirestore: true);
+
     _hoursController.dispose();
     _minutesController.dispose();
+
     super.dispose();
   }
 
-  // Update the quest status before starting the timer.
   Future<void> _startTimer(TimerCubit timer) async {
-    if (widget.quest.isCompleted) return;
+    if (widget.quest.isCompleted || _isRestoring) return;
 
     if (widget.quest.status == QuestStatus.pending) {
-      final updated = await context.read<QuestCubit>().updateStatus(
-            widget.quest.id,
-            QuestStatus.inProgress,
-          );
+      final updated = await _questCubit!.updateStatus(
+        widget.quest.id,
+        QuestStatus.inProgress,
+      );
 
       if (!mounted || !updated) return;
     }
@@ -478,16 +672,19 @@ class _FocusTimerCardState extends State<_FocusTimerCard> {
     if (!mounted) return;
 
     timer.start();
+
+    await _persistTimer(forceFirestore: true);
   }
 
   void _addTime(TimerCubit timer) {
-    if (widget.quest.isCompleted) return;
+    if (widget.quest.isCompleted || _isRestoring) return;
 
     final hoursText = _hoursController.text.trim();
     final minutesText = _minutesController.text.trim();
 
     final hours = hoursText.isEmpty ? 0 : int.tryParse(hoursText);
-    final minutes = minutesText.isEmpty ? 0 : int.tryParse(minutesText);
+    final minutes =
+        minutesText.isEmpty ? 0 : int.tryParse(minutesText);
 
     if (hours == null ||
         minutes == null ||
@@ -509,6 +706,8 @@ class _FocusTimerCardState extends State<_FocusTimerCard> {
 
     _hoursController.clear();
     _minutesController.clear();
+
+    _persistTimer(forceFirestore: true);
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -650,7 +849,7 @@ class _FocusTimerCardState extends State<_FocusTimerCard> {
                   border: Border.all(color: outline),
                 ),
                 child: Text(
-                  t.formatted,
+                  _isRestoring ? '--:--' : t.formatted,
                   style: TextStyle(
                     color: t.status == TimerStatus.finished
                         ? AppColors.tertiaryColor
@@ -668,20 +867,20 @@ class _FocusTimerCardState extends State<_FocusTimerCard> {
                   _btn(
                     'Start',
                     () => _startTimer(timer),
-                    enabled: idle && !completed,
+                    enabled: idle && !completed && !_isRestoring,
                     bg: AppColors.primaryColor,
                   ),
                   const Gap(8),
                   _btn(
                     'Pause',
-                    timer.pause,
-                    enabled: running && !completed,
+                    () => _performTimerAction(timer.pause),
+                    enabled: running && !completed && !_isRestoring,
                   ),
                   const Gap(8),
                   _btn(
                     'Resume',
-                    timer.resume,
-                    enabled: paused && !completed,
+                    () => _performTimerAction(timer.resume),
+                    enabled: paused && !completed && !_isRestoring,
                   ),
                 ],
               ),
@@ -690,8 +889,10 @@ class _FocusTimerCardState extends State<_FocusTimerCard> {
                 children: [
                   _btn(
                     'Reset',
-                    timer.reset,
-                    enabled: timer.canReset && !completed,
+                    () => _performTimerAction(timer.reset),
+                    enabled: timer.canReset &&
+                        !completed &&
+                        !_isRestoring,
                     bg: Colors.transparent,
                     textColor: AppColors.outlineColor,
                     border: outline,
@@ -699,8 +900,10 @@ class _FocusTimerCardState extends State<_FocusTimerCard> {
                   const Gap(8),
                   _btn(
                     'Restart',
-                    timer.restart,
-                    enabled: !idle && !completed,
+                    () => _performTimerAction(timer.restart),
+                    enabled: !idle &&
+                        !completed &&
+                        !_isRestoring,
                     bg: Colors.transparent,
                     textColor: AppColors.outlineColor,
                     border: outline,
@@ -727,19 +930,19 @@ class _FocusTimerCardState extends State<_FocusTimerCard> {
                   _timeInput(
                     hint: 'Hours',
                     controller: _hoursController,
-                    enabled: !completed,
+                    enabled: !completed && !_isRestoring,
                   ),
                   const Gap(10),
                   _timeInput(
                     hint: 'Minutes',
                     controller: _minutesController,
-                    enabled: !completed,
+                    enabled: !completed && !_isRestoring,
                   ),
                   const Gap(10),
                   Opacity(
-                    opacity: completed ? 0.4 : 1,
+                    opacity: completed || _isRestoring ? 0.4 : 1,
                     child: IgnorePointer(
-                      ignoring: completed,
+                      ignoring: completed || _isRestoring,
                       child: SizedBox(
                         height: 48,
                         child: MainButtons(

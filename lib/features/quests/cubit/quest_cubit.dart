@@ -1,5 +1,6 @@
 
 import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:depi_final_project/features/quests/cubit/quest_state.dart';
 import 'package:depi_final_project/features/quests/data/model/quest_model.dart';
@@ -25,6 +26,9 @@ class QuestCubit extends Cubit<QuestState> {
 
     return user.uid;
   }
+
+  bool get isLoggedIn =>
+      FirebaseAuth.instance.currentUser != null;
 
   QuestModel? questById(String id) {
     for (final quest in _quests) {
@@ -101,6 +105,25 @@ class QuestCubit extends Cubit<QuestState> {
     );
   }
 
+  Future<void> saveTimerState({
+    required String questId,
+    required int remainingSeconds,
+    required String timerStatus,
+  }) async {
+    if (!isLoggedIn) return;
+
+    try {
+      await _service.saveTimerState(
+        uid: _uid,
+        questId: questId,
+        remainingSeconds: remainingSeconds,
+        timerStatus: timerStatus,
+      );
+    } catch (_) {
+      // فشل Firestore لا يمنع استمرار الحفظ المحلي.
+    }
+  }
+
   Future<void> completeQuest(String questId) async {
     emit(QuestActionLoading());
 
@@ -131,7 +154,6 @@ class QuestCubit extends Cubit<QuestState> {
     }
   }
 
-  // Returns true only when the status update succeeds.
   Future<bool> updateStatus(
     String questId,
     QuestStatus status,

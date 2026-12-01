@@ -5,6 +5,7 @@ import 'package:depi_final_project/features/quests/data/model/quest_model.dart';
 import 'package:depi_final_project/features/quests/presentation/screens/create_quest_screen.dart';
 import 'package:depi_final_project/features/quests/presentation/screens/quest_details_screen.dart';
 import 'package:depi_final_project/features/quests/presentation/widgets/quest_card.dart';
+import 'package:depi_final_project/features/quests/presentation/widgets/custom_bottom_nav_bar.dart';
 import 'package:depi_final_project/utils/app_colors.dart';
 import 'package:depi_final_project/component/buttons/main_button.dart';
 import 'package:flutter/material.dart';
@@ -26,6 +27,7 @@ class MyQuestsScreen extends StatelessWidget {
 class _MyQuestsView extends StatelessWidget {
   const _MyQuestsView();
 
+  // Opens a screen while keeping the existing QuestCubit available.
   void _open(BuildContext context, Widget screen) {
     final cubit = context.read<QuestCubit>();
 
@@ -40,10 +42,70 @@ class _MyQuestsView extends StatelessWidget {
     );
   }
 
+  // Temporary navigation until the other screens are ready.
+  void _onNavigationTap(BuildContext context, int index) {
+    switch (index) {
+      case 0:
+        _showComingSoon(context, 'Home');
+        break;
+
+      case 1:
+        // Already on My Quests.
+        break;
+
+      case 2:
+        _showComingSoon(context, 'Friends');
+        break;
+
+      case 3:
+        _showComingSoon(context, 'Challenges');
+        break;
+
+      case 4:
+        _showComingSoon(context, 'Profile');
+        break;
+    }
+  }
+
+  void _showComingSoon(BuildContext context, String feature) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(
+                Icons.auto_awesome,
+                color: AppColors.tertiaryColor,
+              ),
+              const Gap(10),
+              Expanded(
+                child: Text(
+                  '$feature is coming soon!',
+                  style: const TextStyle(
+                    color: AppColors.whiteColor,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: AppColors.surfaceContainerColor,
+          duration: const Duration(seconds: 2),
+          margin: const EdgeInsets.all(16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: _buildAppBar(),
+      appBar: _buildAppBar(context),
+
       body: BlocBuilder<QuestCubit, QuestState>(
         buildWhen: (_, state) =>
             state is QuestListLoading ||
@@ -84,15 +146,19 @@ class _MyQuestsView extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                 ),
               ),
+
               const Gap(16),
 
               if (state.quests.isEmpty)
                 const _EmptyView()
               else ...[
-                ...active.map((quest) => _item(context, quest)),
+                ...active.map(
+                  (quest) => _item(context, quest),
+                ),
 
                 if (completed.isNotEmpty) ...[
                   const Gap(8),
+
                   const Text(
                     'COMPLETED',
                     style: TextStyle(
@@ -102,28 +168,41 @@ class _MyQuestsView extends StatelessWidget {
                       letterSpacing: 1,
                     ),
                   ),
+
                   const Gap(12),
-                  ...completed.map((quest) => _item(context, quest)),
+
+                  ...completed.map(
+                    (quest) => _item(context, quest),
+                  ),
                 ],
               ],
             ],
           );
         },
       ),
+
       floatingActionButton: FloatingActionButton(
         backgroundColor: AppColors.primaryColor,
         shape: const CircleBorder(),
-        onPressed: () => _open(
-          context,
-          const CreateQuestScreen(),
-        ),
+        onPressed: () {
+          _open(
+            context,
+            const CreateQuestScreen(),
+          );
+        },
         child: const Icon(
           Icons.add,
           color: AppColors.whiteColor,
           size: 30,
         ),
       ),
-      bottomNavigationBar: _buildBottomNav(context),
+
+      bottomNavigationBar: CustomBottomNavBar(
+        currentIndex: 1,
+        onTap: (index) {
+          _onNavigationTap(context, index);
+        },
+      ),
     );
   }
 
@@ -132,17 +211,23 @@ class _MyQuestsView extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: QuestCard(
         quest: quest,
-        onTap: () => _open(
-          context,
-          QuestDetailsScreen(questId: quest.id),
-        ),
+        onTap: () {
+          // Completed quests are visible but not tappable.
+          if (quest.isCompleted) return;
+
+          _open(
+            context,
+            QuestDetailsScreen(questId: quest.id),
+          );
+        },
       ),
     );
   }
 
-  PreferredSizeWidget _buildAppBar() {
+  PreferredSizeWidget _buildAppBar(BuildContext context) {
     return AppBar(
       titleSpacing: 20,
+
       title: Row(
         children: [
           Container(
@@ -160,7 +245,9 @@ class _MyQuestsView extends StatelessWidget {
               size: 20,
             ),
           ),
+
           const Gap(10),
+
           const Text(
             'RAVEX',
             style: TextStyle(
@@ -170,82 +257,41 @@ class _MyQuestsView extends StatelessWidget {
           ),
         ],
       ),
+
       actions: [
-        Stack(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.surfaceContainerColor,
-                border: Border.all(
-                  color: AppColors.outlineColor.withValues(alpha: 0.4),
-                ),
-              ),
-              child: const Icon(
-                Icons.notifications_none,
-                color: AppColors.whiteColor,
-                size: 20,
-              ),
-            ),
-            Positioned(
-              right: 4,
-              top: 4,
-              child: Container(
-                height: 9,
-                width: 9,
-                decoration: const BoxDecoration(
-                  color: AppColors.tertiaryColor,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const Gap(12),
-        const CircleAvatar(
-          radius: 18,
-          backgroundColor: AppColors.primaryColor,
-          child: Icon(
-            Icons.person,
+        // Notifications - temporary until its screen is ready.
+        IconButton(
+          tooltip: 'Notifications',
+          onPressed: () {
+            _showComingSoon(context, 'Notifications');
+          },
+          icon: const Icon(
+            Icons.notifications_none,
             color: AppColors.whiteColor,
-            size: 20,
+            size: 24,
           ),
         ),
-        const Gap(20),
-      ],
-    );
-  }
 
-  Widget _buildBottomNav(BuildContext context) {
-    return BottomNavigationBar(
-      currentIndex: 1,
-      showSelectedLabels: true,
-      showUnselectedLabels: true,
-      selectedFontSize: 11,
-      unselectedFontSize: 11,
-      onTap: (_) {},
-      items: const [
-        BottomNavigationBarItem(
-          icon: Icon(Icons.home_outlined),
-          label: 'Home',
+        const Gap(4),
+
+        // Profile - temporary until the Profile screen is ready.
+        IconButton(
+          tooltip: 'Profile',
+          onPressed: () {
+            _showComingSoon(context, 'Profile');
+          },
+          icon: const CircleAvatar(
+            radius: 18,
+            backgroundColor: AppColors.primaryColor,
+            child: Icon(
+              Icons.person,
+              color: AppColors.whiteColor,
+              size: 20,
+            ),
+          ),
         ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.check_circle_outline),
-          label: 'Quests',
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.people_outline),
-          label: 'Friends',
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.bolt_outlined),
-          label: 'Challenges',
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.person_outline),
-          label: 'Profile',
-        ),
+
+        const Gap(12),
       ],
     );
   }
@@ -257,7 +303,10 @@ class _EmptyView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 70, horizontal: 12),
+      padding: EdgeInsets.symmetric(
+        vertical: 70,
+        horizontal: 12,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -266,7 +315,9 @@ class _EmptyView extends StatelessWidget {
             color: AppColors.tertiaryColor,
             size: 56,
           ),
+
           Gap(16),
+
           Text(
             'No quests yet',
             style: TextStyle(
@@ -275,7 +326,9 @@ class _EmptyView extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
+
           Gap(8),
+
           Text(
             'Tap + to create your first quest and start earning XP.',
             textAlign: TextAlign.center,
@@ -312,7 +365,9 @@ class _ErrorView extends StatelessWidget {
               color: AppColors.errorColor,
               size: 48,
             ),
+
             const Gap(12),
+
             Text(
               message,
               textAlign: TextAlign.center,
@@ -320,7 +375,9 @@ class _ErrorView extends StatelessWidget {
                 color: AppColors.offWhite,
               ),
             ),
+
             const Gap(16),
+
             MainButtons(
               text: 'Retry',
               width: 140,
