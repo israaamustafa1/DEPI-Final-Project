@@ -1,5 +1,7 @@
 import 'package:depi_final_project/core/routes/routes.dart';
 import 'package:depi_final_project/features/auth/cubit/auth_cubit.dart';
+import 'package:depi_final_project/features/gamification/cubit/gamification_cubit.dart';
+import 'package:depi_final_project/features/gamification/presentation/gamification_host.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -21,12 +23,19 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (context) => AuthCubit(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (context) => AuthCubit()),
+        // App-wide so Quest Management can call completeQuest from any screen
+        // and the Level Up dialog can appear wherever the user is.
+        BlocProvider(create: (context) => GamificationCubit()),
+      ],
       child: MaterialApp.router(
         debugShowCheckedModeBanner: false,
         routerConfig: Routes.routes,
         theme: AppTheme.darkTheme,
+        builder: (context, child) =>
+            GamificationHost(child: child ?? const SizedBox.shrink()),
       ),
     );
   }
