@@ -12,6 +12,8 @@ import 'package:depi_final_project/features/quests/presentation/screens/my_quest
 import 'package:depi_final_project/features/welcome/welcome_screen.dart';
 import 'package:depi_final_project/core/widgets/app_bottom_navigation.dart';
 import 'package:depi_final_project/core/widgets/coming_soon_placeholder.dart';
+import 'package:depi_final_project/screens/challenges/challenges_screen.dart';
+import 'package:depi_final_project/services/challenge_service.dart';
 import 'package:depi_final_project/core/widgets/main_shell_scaffold.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -189,10 +191,10 @@ class Routes {
             routes: [
               GoRoute(
                 path: challenges,
-                builder: (context, state) => ComingSoonPlaceholder(
-                  title: MainTabs.challenges.label,
-                  icon: MainTabs.challenges.icon,
-                ),
+                builder: (context, state) => ChallengesScreen(
+               currentUserId: FirebaseAuth.instance.currentUser!.uid,
+               challengeService: ChallengeService(),
+                             ),
               ),
             ],
           ),
