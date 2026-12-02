@@ -1,4 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:depi_final_project/features/friends/services/friend_firestore_service.dart'
+    as friends_api;
 
 class FriendEntry {
   final String uid;
@@ -10,12 +12,10 @@ class MockFriendsService {
   const MockFriendsService();
 
   Future<List<FriendEntry>> getFriends(String uid) async {
-    return const [
-      FriendEntry(uid: 'mock_uid_soha', username: 'soheila'),
-      FriendEntry(uid: 'mock_uid_nagwa', username: 'nagwa'),
-      FriendEntry(uid: 'mock_uid_esraa', username: 'esraa'),
-      FriendEntry(uid: 'mock_uid_maram', username: 'maram'),
-    ];
+    final friends = await friends_api.getFriends();
+    return friends
+        .map((u) => FriendEntry(uid: u.uid, username: u.username))
+        .toList();
   }
 }
 
