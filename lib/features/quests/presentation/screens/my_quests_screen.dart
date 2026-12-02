@@ -5,7 +5,6 @@ import 'package:depi_final_project/features/quests/data/model/quest_model.dart';
 import 'package:depi_final_project/features/quests/presentation/screens/create_quest_screen.dart';
 import 'package:depi_final_project/features/quests/presentation/screens/quest_details_screen.dart';
 import 'package:depi_final_project/features/quests/presentation/widgets/quest_card.dart';
-import 'package:depi_final_project/features/quests/presentation/widgets/custom_bottom_nav_bar.dart';
 import 'package:depi_final_project/utils/app_colors.dart';
 import 'package:depi_final_project/component/buttons/main_button.dart';
 import 'package:flutter/material.dart';
@@ -42,31 +41,7 @@ class _MyQuestsView extends StatelessWidget {
     );
   }
 
-  // Temporary navigation until the other screens are ready.
-  void _onNavigationTap(BuildContext context, int index) {
-    switch (index) {
-      case 0:
-        _showComingSoon(context, 'Home');
-        break;
-
-      case 1:
-        // Already on My Quests.
-        break;
-
-      case 2:
-        _showComingSoon(context, 'Friends');
-        break;
-
-      case 3:
-        _showComingSoon(context, 'Challenges');
-        break;
-
-      case 4:
-        _showComingSoon(context, 'Profile');
-        break;
-    }
-  }
-
+  // Temporary until Notifications and Profile screens are ready.
   void _showComingSoon(BuildContext context, String feature) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -197,32 +172,67 @@ class _MyQuestsView extends StatelessWidget {
         ),
       ),
 
-      bottomNavigationBar: CustomBottomNavBar(
-        currentIndex: 1,
-        onTap: (index) {
-          _onNavigationTap(context, index);
-        },
-      ),
+      // Bottom navigation is now provided by MainShellScaffold.
     );
   }
 
-  Widget _item(BuildContext context, QuestModel quest) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: QuestCard(
-        quest: quest,
-        onTap: () {
-          // Completed quests are visible but not tappable.
-          if (quest.isCompleted) return;
+ Widget _item(BuildContext context, QuestModel quest) {
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (quest.isOverdue) ...[
+          Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 7,
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.errorColor.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: AppColors.errorColor.withValues(alpha: 0.5),
+              ),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.warning_amber_rounded,
+                  color: AppColors.errorColor,
+                  size: 16,
+                ),
+                Gap(6),
+                Text(
+                  'OVERDUE · Deadline passed',
+                  style: TextStyle(
+                    color: AppColors.errorColor,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
 
-          _open(
-            context,
-            QuestDetailsScreen(questId: quest.id),
-          );
-        },
-      ),
-    );
-  }
+        QuestCard(
+          quest: quest,
+          onTap: () {
+            if (quest.isCompleted) return;
+
+            _open(
+              context,
+              QuestDetailsScreen(questId: quest.id),
+            );
+          },
+        ),
+      ],
+    ),
+  );
+}
 
   PreferredSizeWidget _buildAppBar(BuildContext context) {
     return AppBar(
@@ -259,7 +269,6 @@ class _MyQuestsView extends StatelessWidget {
       ),
 
       actions: [
-        // Notifications - temporary until its screen is ready.
         IconButton(
           tooltip: 'Notifications',
           onPressed: () {
@@ -274,7 +283,6 @@ class _MyQuestsView extends StatelessWidget {
 
         const Gap(4),
 
-        // Profile - temporary until the Profile screen is ready.
         IconButton(
           tooltip: 'Profile',
           onPressed: () {

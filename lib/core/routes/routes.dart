@@ -9,6 +9,9 @@ import 'package:depi_final_project/features/gamification/presentation/screens/le
 import 'package:depi_final_project/features/gamification/presentation/screens/statistics_screen.dart';
 import 'package:depi_final_project/features/quests/presentation/screens/my_quests_screen.dart';
 import 'package:depi_final_project/features/welcome/welcome_screen.dart';
+import 'package:depi_final_project/core/widgets/app_bottom_navigation.dart';
+import 'package:depi_final_project/core/widgets/coming_soon_placeholder.dart';
+import 'package:depi_final_project/core/widgets/main_shell_scaffold.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -24,11 +27,16 @@ class Routes {
   static const String register = '/register';
   static const String login = '/login';
   static const String resetPassword = '/resetPassword';
+
   static const String dashboard = '/dashboard';
   static const String statistics = '/statistics';
   static const String badges = '/badges';
   static const String levelRewards = '/levelRewards';
+
   static const String myQuests = '/my-quests';
+  static const String friends = '/friends';
+  static const String challenges = '/challenges';
+  static const String profile = '/profile';
 
   /// Entry screens that a signed-in user should never see.
   static const Set<String> _guestOnly = {
@@ -44,6 +52,9 @@ class Routes {
     badges,
     levelRewards,
     myQuests,
+    friends,
+    challenges,
+    profile,
   };
 
   static final routes = GoRouter(
@@ -90,25 +101,90 @@ class Routes {
         path: resetPassword,
         builder: (context, state) => ForgotPasswordScreen(),
       ),
-      GoRoute(
-        path: dashboard,
-        builder: (context, state) => const DashboardScreen(),
+
+      // Main bottom-navigation shell:
+      // Home, Quests, Friends, Challenges, Profile.
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return MainShellScaffold(
+            navigationShell: navigationShell,
+          );
+        },
+        branches: [
+          // 0 - Home
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: dashboard,
+                builder: (context, state) => const DashboardScreen(),
+              ),
+              GoRoute(
+                path: badges,
+                builder: (context, state) =>
+                    const BadgeCollectionScreen(),
+              ),
+            ],
+          ),
+
+          // 1 - Quests
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: myQuests,
+                builder: (context, state) => MyQuestsScreen(),
+              ),
+            ],
+          ),
+
+          // 2 - Friends
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: friends,
+                builder: (context, state) => ComingSoonPlaceholder(
+                  title: MainTabs.friends.label,
+                  icon: MainTabs.friends.icon,
+                ),
+              ),
+            ],
+          ),
+
+          // 3 - Challenges
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: challenges,
+                builder: (context, state) => ComingSoonPlaceholder(
+                  title: MainTabs.challenges.label,
+                  icon: MainTabs.challenges.icon,
+                ),
+              ),
+            ],
+          ),
+
+          // 4 - Profile
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: profile,
+                builder: (context, state) => ComingSoonPlaceholder(
+                  title: MainTabs.profile.label,
+                  icon: MainTabs.profile.icon,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
+
+      // Screens outside the bottom-navigation shell.
       GoRoute(
         path: statistics,
         builder: (context, state) => const StatisticsScreen(),
       ),
       GoRoute(
-        path: badges,
-        builder: (context, state) => const BadgeCollectionScreen(),
-      ),
-      GoRoute(
         path: levelRewards,
         builder: (context, state) => const LevelRewardsScreen(),
-      ),
-      GoRoute(
-        path: myQuests,
-        builder: (context, state) => MyQuestsScreen(),
       ),
     ],
   );

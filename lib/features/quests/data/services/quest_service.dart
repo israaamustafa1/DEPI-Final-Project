@@ -1,6 +1,7 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:depi_final_project/features/quests/data/model/quest_model.dart';
+import 'package:depi_final_project/core/config/level_config.dart';
 
 class QuestCompletionResult {
   final int xpEarned;
@@ -29,45 +30,8 @@ class QuestCompletionResult {
 class QuestService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
-  static const List<int> _levelThresholds = [
-    0,
-    100,
-    250,
-    450,
-    700,
-    1000,
-    1400,
-    1900,
-    2500,
-    3200,
-    4000,
-    4900,
-    5900,
-    7000,
-    8200,
-    9500,
-    10900,
-    12400,
-    14000,
-    15700,
-  ];
-
   CollectionReference<Map<String, dynamic>> _col(String uid) {
     return _db.collection('users').doc(uid).collection('quests');
-  }
-
-  int _calculateLevel(int totalXp) {
-    int level = 1;
-
-    for (int i = 1; i < _levelThresholds.length; i++) {
-      if (totalXp >= _levelThresholds[i]) {
-        level = i + 1;
-      } else {
-        break;
-      }
-    }
-
-    return level;
   }
 
   QuestCompletionResult _buildCompletionResult({
@@ -76,17 +40,16 @@ class QuestService {
     required int oldLevel,
     required bool alreadyCompleted,
   }) {
-    final newLevel = _calculateLevel(totalXp);
+    final newLevel = LevelConfig.calculateLevel(totalXp);
 
-    final previousLevelXp = _levelThresholds[newLevel - 1];
-
-    final hasNextLevel = newLevel < _levelThresholds.length;
+    final previousLevelXp =
+        LevelConfig.getPreviousLevelXp(newLevel);
 
     final nextLevelXp =
-        hasNextLevel ? _levelThresholds[newLevel] : null;
+        LevelConfig.getNextLevelXp(newLevel);
 
     final xpForNextLevel =
-        hasNextLevel ? nextLevelXp! - previousLevelXp : null;
+        LevelConfig.getXpForNextLevel(newLevel);
 
     return QuestCompletionResult(
       xpEarned: xpEarned,
@@ -150,7 +113,6 @@ class QuestService {
       final originalStatus =
           originalData['status']?.toString() ?? 'pending';
 
-      // Completed quests cannot be edited at all.
       if (originalStatus == QuestStatus.completed.name) {
         throw Exception('Completed quests cannot be edited.');
       }
@@ -162,14 +124,13 @@ class QuestService {
 
       final oldRemainingSeconds =
           (originalData['remainingSeconds'] as num?)?.toInt() ??
-          oldDurationSeconds;
+              oldDurationSeconds;
 
       final oldTimerStatus =
           originalData['timerStatus']?.toString() ?? 'idle';
 
       int newRemainingSeconds = oldRemainingSeconds;
 
-      // If duration changes, preserve the elapsed time.
       if (quest.durationMinutes != oldDurationMinutes) {
         final elapsedSeconds =
             oldDurationSeconds - oldRemainingSeconds;
@@ -286,7 +247,8 @@ class QuestService {
           throw Exception('User XP cannot be negative.');
         }
 
-        final oldLevel = _calculateLevel(currentTotalXp);
+        final oldLevel =
+            LevelConfig.calculateLevel(currentTotalXp);
 
         // Prevent duplicate XP awards.
         if (questData['status'] == QuestStatus.completed.name) {
@@ -306,7 +268,9 @@ class QuestService {
         final questXp = difficulty.xp;
 
         final newTotalXp = currentTotalXp + questXp;
-        final newLevel = _calculateLevel(newTotalXp);
+
+        final newLevel =
+            LevelConfig.calculateLevel(newTotalXp);
 
         // Complete the quest and stop its timer.
         transaction.update(questRef, {

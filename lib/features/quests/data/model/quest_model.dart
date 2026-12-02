@@ -77,7 +77,10 @@ class QuestModel {
         assert(durationMinutes > 0),
         assert((remainingSeconds ?? durationMinutes * 60) >= 0);
 
-  bool get isCompleted => status == QuestStatus.completed;
+ bool get isCompleted => status == QuestStatus.completed;
+
+bool get isOverdue =>
+    !isCompleted && DateTime.now().isAfter(dueDate);
 
   QuestModel copyWith({
     String? id,

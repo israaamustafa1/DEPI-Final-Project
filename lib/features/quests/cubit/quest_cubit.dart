@@ -6,6 +6,7 @@ import 'package:depi_final_project/features/quests/cubit/quest_state.dart';
 import 'package:depi_final_project/features/quests/data/model/quest_model.dart';
 import 'package:depi_final_project/features/quests/data/services/quest_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 class QuestCubit extends Cubit<QuestState> {
@@ -49,13 +50,27 @@ class QuestCubit extends Cubit<QuestState> {
           _quests = quests;
           emit(QuestListLoaded(quests));
         },
-        onError: (_) {
-          emit(
-            QuestListError(
-              'Could not load your quests. Please try again.',
-            ),
-          );
-        },
+        onError: (Object error, StackTrace stackTrace) {
+  debugPrint('========== QUEST LOAD ERROR ==========');
+
+  if (error is FirebaseException) {
+    debugPrint('Firebase Error Code: ${error.code}');
+    debugPrint('Firebase Error Message: ${error.message}');
+    debugPrint('Firebase Plugin: ${error.plugin}');
+  } else {
+    debugPrint('Error Type: ${error.runtimeType}');
+    debugPrint('Error: $error');
+  }
+
+  debugPrint('Stack Trace: $stackTrace');
+  debugPrint('======================================');
+
+  emit(
+    QuestListError(
+      'Could not load your quests. Please try again.',
+    ),
+  );
+},
       );
     } catch (e) {
       emit(
