@@ -7,6 +7,10 @@ import 'package:depi_final_project/features/dashboard/presentation/dashboard_scr
 import 'package:depi_final_project/features/gamification/presentation/screens/badge_collection_screen.dart';
 import 'package:depi_final_project/features/gamification/presentation/screens/level_rewards_screen.dart';
 import 'package:depi_final_project/features/gamification/presentation/screens/statistics_screen.dart';
+import 'package:depi_final_project/features/profile/screens/edit_profile_screen.dart';
+import 'package:depi_final_project/features/profile/screens/profile_screen.dart';
+import 'package:depi_final_project/features/profile/screens/settings_screen.dart';
+import 'package:depi_final_project/features/profile/screens/update_password_screen.dart';
 import 'package:depi_final_project/features/quests/presentation/screens/my_quests_screen.dart';
 import 'package:depi_final_project/features/welcome/welcome_screen.dart';
 import 'package:depi_final_project/core/widgets/app_bottom_navigation.dart';
@@ -37,6 +41,11 @@ class Routes {
   static const String friends = '/friends';
   static const String challenges = '/challenges';
   static const String profile = '/profile';
+  static const String editProfile = '/editProfile';
+  static const String settings = '/settings';
+  static const String updatePassword = '/updatePassword';
+
+
 
   /// Entry screens that a signed-in user should never see.
   static const Set<String> _guestOnly = {
@@ -102,6 +111,21 @@ class Routes {
         builder: (context, state) => ForgotPasswordScreen(),
       ),
 
+      GoRoute(
+        path: settings ,
+        builder: (context, state) => SettingsScreen(),
+      ),
+
+      GoRoute(
+        path: updatePassword ,
+        builder: (context, state) => UpdatePasswordScreen(),
+      ),
+
+      GoRoute(
+        path: editProfile ,
+        builder: (context, state) => EditProfileScreen(),
+      ),
+
       // Main bottom-navigation shell:
       // Home, Quests, Friends, Challenges, Profile.
       StatefulShellRoute.indexedStack(
@@ -122,6 +146,11 @@ class Routes {
                 path: badges,
                 builder: (context, state) =>
                     const BadgeCollectionScreen(),
+              ),
+
+              GoRoute(
+                path: Routes.editProfile,
+                builder: (context, state) => const EditProfileScreen(),
               ),
             ],
           ),
@@ -167,13 +196,12 @@ class Routes {
             routes: [
               GoRoute(
                 path: profile,
-                builder: (context, state) => ComingSoonPlaceholder(
-                  title: MainTabs.profile.label,
-                  icon: MainTabs.profile.icon,
-                ),
+                builder: (context, state) => ProfileScreen(),
               ),
             ],
           ),
+
+
         ],
       ),
 

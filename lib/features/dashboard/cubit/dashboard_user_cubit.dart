@@ -1,4 +1,4 @@
-import 'package:depi_final_project/features/auth/data/services/firestore_srevice.dart';
+import 'package:depi_final_project/features/auth/data/services/firestore_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
