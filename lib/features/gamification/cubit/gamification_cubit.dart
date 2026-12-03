@@ -43,18 +43,12 @@ class GamificationCubit extends Cubit<GamificationState> {
   Future<GamificationUpdateResult?> completeQuest({
     required String userId,
     required String questId,
-    required int xpReward,
-    required DateTime completedAt,
-    required bool isCompleted,
   }) async {
     emit(state.copyWith(status: GamificationStatus.updating, clearError: true));
     try {
       final result = await _gamificationService.completeQuest(
         userId: userId,
         questId: questId,
-        xpReward: xpReward,
-        completedAt: completedAt,
-        isCompleted: isCompleted,
       );
       emit(
         state.copyWith(
