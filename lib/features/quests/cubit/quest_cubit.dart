@@ -1,12 +1,9 @@
-
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
+//import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:depi_final_project/features/quests/cubit/quest_state.dart';
 import 'package:depi_final_project/features/quests/data/model/quest_model.dart';
 import 'package:depi_final_project/features/quests/data/services/quest_service.dart';
-import 'package:depi_final_project/features/gamification/cubit/gamification_cubit.dart';
-import 'package:depi_final_project/features/gamification/data/services/gamification_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -30,8 +27,7 @@ class QuestCubit extends Cubit<QuestState> {
     return user.uid;
   }
 
-  bool get isLoggedIn =>
-      FirebaseAuth.instance.currentUser != null;
+  bool get isLoggedIn => FirebaseAuth.instance.currentUser != null;
 
   QuestModel? questById(String id) {
     for (final quest in _quests) {
@@ -47,39 +43,35 @@ class QuestCubit extends Cubit<QuestState> {
     _sub?.cancel();
 
     try {
-      _sub = _service.getQuests(_uid).listen(
-        (quests) {
-          _quests = quests;
-          emit(QuestListLoaded(quests));
-        },
-        onError: (Object error, StackTrace stackTrace) {
-  debugPrint('========== QUEST LOAD ERROR ==========');
+      _sub = _service
+          .getQuests(_uid)
+          .listen(
+            (quests) {
+              _quests = quests;
+              emit(QuestListLoaded(quests));
+            },
+            onError: (Object error, StackTrace stackTrace) {
+              debugPrint('========== QUEST LOAD ERROR ==========');
 
-  if (error is FirebaseException) {
-    debugPrint('Firebase Error Code: ${error.code}');
-    debugPrint('Firebase Error Message: ${error.message}');
-    debugPrint('Firebase Plugin: ${error.plugin}');
-  } else {
-    debugPrint('Error Type: ${error.runtimeType}');
-    debugPrint('Error: $error');
-  }
+              if (error is FirebaseException) {
+                debugPrint('Firebase Error Code: ${error.code}');
+                debugPrint('Firebase Error Message: ${error.message}');
+                debugPrint('Firebase Plugin: ${error.plugin}');
+              } else {
+                debugPrint('Error Type: ${error.runtimeType}');
+                debugPrint('Error: $error');
+              }
 
-  debugPrint('Stack Trace: $stackTrace');
-  debugPrint('======================================');
+              debugPrint('Stack Trace: $stackTrace');
+              debugPrint('======================================');
 
-  emit(
-    QuestListError(
-      'Could not load your quests. Please try again.',
-    ),
-  );
-},
-      );
+              emit(
+                QuestListError('Could not load your quests. Please try again.'),
+              );
+            },
+          );
     } catch (e) {
-      emit(
-        QuestListError(
-          'Could not load your quests. Please try again.',
-        ),
-      );
+      emit(QuestListError('Could not load your quests. Please try again.'));
     }
   }
 
@@ -109,17 +101,11 @@ class QuestCubit extends Cubit<QuestState> {
   }
 
   Future<void> updateQuest(QuestModel quest) {
-    return _run(
-      QuestAction.update,
-      () => _service.updateQuest(quest),
-    );
+    return _run(QuestAction.update, () => _service.updateQuest(quest));
   }
 
   Future<void> deleteQuest(String questId) {
-    return _run(
-      QuestAction.delete,
-      () => _service.deleteQuest(_uid, questId),
-    );
+    return _run(QuestAction.delete, () => _service.deleteQuest(_uid, questId));
   }
 
   Future<void> saveTimerState({
@@ -136,63 +122,31 @@ class QuestCubit extends Cubit<QuestState> {
         remainingSeconds: remainingSeconds,
         timerStatus: timerStatus,
       );
-    } catch (_) {
-      // فشل Firestore لا يمنع استمرار الحفظ المحلي.
-    }
+    } catch (_) {}
   }
 
-  Future<void> completeQuest(
-    String questId, {
-    required GamificationCubit gamificationCubit,
+  Future<void> addQuestTime({
+    required String questId,
+    required int addedMinutes,
+    required int remainingSeconds,
+    required String timerStatus,
   }) async {
+    await _service.addQuestTime(
+      uid: _uid,
+      questId: questId,
+      addedMinutes: addedMinutes,
+      remainingSeconds: remainingSeconds,
+      timerStatus: timerStatus,
+    );
+  }
+
+  Future<void> completeQuest(String questId) async {
     emit(QuestActionLoading());
 
     try {
-      // The shared Firestore transaction reads the stored Quest XP reward,
-      // marks the Quest complete, and updates Gamification atomically.
-      final update = await gamificationCubit.completeQuest(
-        userId: _uid,
-        questId: questId,
-      );
-      if (update == null) {
-        throw Exception(
-          gamificationCubit.state.errorMessage ??
-              'Could not update Gamification progress.',
-        );
-      }
+      final result = await _service.completeQuest(_uid, questId);
 
-      final level = GamificationService.getLevelProgress(
-        update.progress.totalXp,
-      );
-      final previousLevelXp = GamificationService.levels
-          .firstWhere((item) => item.level == level.currentLevel)
-          .requiredTotalXp;
-      int? nextLevelXp;
-      for (final definition in GamificationService.levels) {
-        if (definition.level > level.currentLevel) {
-          nextLevelXp = definition.requiredTotalXp;
-          break;
-        }
-      }
-
-      final result = QuestCompletionResult(
-        xpEarned: update.xpAwarded,
-        totalXp: update.progress.totalXp,
-        level: level.currentLevel,
-        previousLevelXp: previousLevelXp,
-        currentLevelXp: level.xpIntoCurrentLevel,
-        nextLevelXp: nextLevelXp,
-        xpForNextLevel: level.isMaxLevel
-            ? null
-            : level.xpRequiredForNextLevel,
-        leveledUp: update.didLevelUp,
-        alreadyCompleted: update.wasDuplicateQuest,
-      );
-
-      emit(QuestActionSuccess(
-        QuestAction.complete,
-        completionResult: result,
-      ));
+      emit(QuestActionSuccess(QuestAction.complete, completionResult: result));
     } on FirebaseException catch (e) {
       emit(
         QuestActionError(
@@ -200,18 +154,11 @@ class QuestCubit extends Cubit<QuestState> {
         ),
       );
     } catch (e) {
-      emit(
-        QuestActionError(
-          e.toString().replaceFirst('Exception: ', ''),
-        ),
-      );
+      emit(QuestActionError(e.toString().replaceFirst('Exception: ', '')));
     }
   }
 
-  Future<bool> updateStatus(
-    String questId,
-    QuestStatus status,
-  ) async {
+  Future<bool> updateStatus(String questId, QuestStatus status) async {
     try {
       await _service.updateStatus(_uid, questId, status);
 
@@ -219,19 +166,11 @@ class QuestCubit extends Cubit<QuestState> {
 
       return true;
     } on FirebaseException catch (e) {
-      emit(
-        QuestActionError(
-          e.message ?? 'Could not update quest status.',
-        ),
-      );
+      emit(QuestActionError(e.message ?? 'Could not update quest status.'));
 
       return false;
     } catch (e) {
-      emit(
-        QuestActionError(
-          e.toString().replaceFirst('Exception: ', ''),
-        ),
-      );
+      emit(QuestActionError(e.toString().replaceFirst('Exception: ', '')));
 
       return false;
     }
@@ -256,11 +195,7 @@ class QuestCubit extends Cubit<QuestState> {
         ),
       );
     } catch (e) {
-      emit(
-        QuestActionError(
-          e.toString().replaceFirst('Exception: ', ''),
-        ),
-      );
+      emit(QuestActionError(e.toString().replaceFirst('Exception: ', '')));
     }
   }
 

@@ -1,4 +1,3 @@
-
 import 'package:depi_final_project/features/quests/cubit/timer_cubit.dart';
 import 'package:depi_final_project/utils/app_colors.dart';
 import 'package:depi_final_project/component/buttons/main_button.dart';
@@ -76,11 +75,7 @@ class FocusTimerControls extends StatelessWidget {
               bg: AppColors.primaryColor,
             ),
             const Gap(8),
-            _btn(
-              'Pause',
-              onPause,
-              enabled: running && isEnabled,
-            ),
+            _btn('Pause', onPause, enabled: running && isEnabled),
             const Gap(8),
             _btn(
               'Resume',

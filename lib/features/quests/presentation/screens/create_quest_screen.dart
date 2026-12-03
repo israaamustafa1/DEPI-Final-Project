@@ -1,4 +1,3 @@
-
 import 'package:depi_final_project/features/quests/cubit/quest_cubit.dart';
 import 'package:depi_final_project/features/quests/cubit/quest_state.dart';
 import 'package:depi_final_project/features/quests/data/model/quest_model.dart';
@@ -38,8 +37,7 @@ class _CreateQuestScreenState extends State<CreateQuestScreen> {
 
   bool get _isEdit => widget.quest != null;
 
-  bool get _isCompleted =>
-      widget.quest?.status == QuestStatus.completed;
+  bool get _isCompleted => widget.quest?.status == QuestStatus.completed;
 
   @override
   void initState() {
@@ -53,11 +51,7 @@ class _CreateQuestScreenState extends State<CreateQuestScreen> {
 
       _difficulty = q.difficulty;
 
-      _date = DateTime(
-        q.dueDate.year,
-        q.dueDate.month,
-        q.dueDate.day,
-      );
+      _date = DateTime(q.dueDate.year, q.dueDate.month, q.dueDate.day);
 
       _time = TimeOfDay.fromDateTime(q.dueDate);
 
@@ -65,11 +59,9 @@ class _CreateQuestScreenState extends State<CreateQuestScreen> {
       _timeController.text = _fmtTime(_time!);
 
       // Load the saved quest duration.
-      _hoursController.text =
-          (q.durationMinutes ~/ 60).toString();
+      _hoursController.text = (q.durationMinutes ~/ 60).toString();
 
-      _minutesController.text =
-          (q.durationMinutes % 60).toString();
+      _minutesController.text = (q.durationMinutes % 60).toString();
     } else {
       _hoursController.text = '0';
       _minutesController.text = '25';
@@ -87,13 +79,10 @@ class _CreateQuestScreenState extends State<CreateQuestScreen> {
     super.dispose();
   }
 
-  String _fmtDate(DateTime d) =>
-      DateFormat('MM/dd/yyyy').format(d);
+  String _fmtDate(DateTime d) => DateFormat('MM/dd/yyyy').format(d);
 
   String _fmtTime(TimeOfDay t) =>
-      DateFormat('hh:mm a').format(
-        DateTime(2000, 1, 1, t.hour, t.minute),
-      );
+      DateFormat('hh:mm a').format(DateTime(2000, 1, 1, t.hour, t.minute));
 
   DateTime get _today {
     final n = DateTime.now();
@@ -115,9 +104,7 @@ class _CreateQuestScreenState extends State<CreateQuestScreen> {
     final picked = await showDatePicker(
       context: context,
       initialDate: initialDate,
-      firstDate: _isCompleted &&
-              _date != null &&
-              _date!.isBefore(_today)
+      firstDate: _isCompleted && _date != null && _date!.isBefore(_today)
           ? DateTime(2000)
           : _today,
       lastDate: DateTime(_today.year + 5),
@@ -237,12 +224,8 @@ class _CreateQuestScreenState extends State<CreateQuestScreen> {
         originalQuest.copyWith(
           title: title,
           description: desc,
-          difficulty: _isCompleted
-              ? originalQuest.difficulty
-              : _difficulty,
-          xp: _isCompleted
-              ? originalQuest.xp
-              : _difficulty.xp,
+          difficulty: _isCompleted ? originalQuest.difficulty : _difficulty,
+          xp: _isCompleted ? originalQuest.xp : _difficulty.xp,
           dueDate: due,
           durationMinutes: durationMinutes,
         ),
@@ -286,24 +269,15 @@ class _CreateQuestScreenState extends State<CreateQuestScreen> {
           onTap: onTap,
           validator: validator,
           cursorColor: AppColors.tertiaryColor,
-          style: const TextStyle(
-            color: AppColors.whiteColor,
-            fontSize: 16,
-          ),
+          style: const TextStyle(color: AppColors.whiteColor, fontSize: 16),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: const TextStyle(
-              color: AppColors.outlineColor,
-            ),
+            hintStyle: const TextStyle(color: AppColors.outlineColor),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
               vertical: 18,
             ),
-            suffixIcon: Icon(
-              icon,
-              size: 18,
-              color: AppColors.outlineColor,
-            ),
+            suffixIcon: Icon(icon, size: 18, color: AppColors.outlineColor),
           ),
         ),
       ],
@@ -336,15 +310,10 @@ class _CreateQuestScreenState extends State<CreateQuestScreen> {
             keyboardType: TextInputType.number,
             validator: validator,
             cursorColor: AppColors.tertiaryColor,
-            style: const TextStyle(
-              color: AppColors.whiteColor,
-              fontSize: 16,
-            ),
+            style: const TextStyle(color: AppColors.whiteColor, fontSize: 16),
             decoration: InputDecoration(
               hintText: hint,
-              hintStyle: const TextStyle(
-                color: AppColors.outlineColor,
-              ),
+              hintStyle: const TextStyle(color: AppColors.outlineColor),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 16,
                 vertical: 18,
@@ -363,11 +332,10 @@ class _CreateQuestScreenState extends State<CreateQuestScreen> {
         if (state is QuestActionSuccess &&
             (state.action == QuestAction.create ||
                 state.action == QuestAction.update)) {
-          Navigator.pop(context);
+          Navigator.pop(context, _isEdit ? _durationMinutes : null);
         } else if (state is QuestActionError) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(state.message)),
-          );
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(state.message)));
         }
       },
       child: Scaffold(
@@ -416,25 +384,23 @@ class _CreateQuestScreenState extends State<CreateQuestScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceContainerColor
-                        .withValues(alpha: 0.7),
+                    color: AppColors.surfaceContainerColor.withValues(
+                      alpha: 0.7,
+                    ),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: AppColors.outlineColor
-                          .withValues(alpha: 0.4),
+                      color: AppColors.outlineColor.withValues(alpha: 0.4),
                     ),
                   ),
                   child: Column(
                     children: [
                       CustomTextFormField(
                         label: 'Quest Title',
-                        hintText:
-                            'e.g. Complete Chapter 5 Physics Review',
+                        hintText: 'e.g. Complete Chapter 5 Physics Review',
                         controller: _titleController,
-                        validator: (v) =>
-                            (v == null || v.trim().isEmpty)
-                                ? 'Quest title is required.'
-                                : null,
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Quest title is required.'
+                            : null,
                       ),
 
                       const Gap(16),
@@ -547,10 +513,7 @@ class _CreateQuestScreenState extends State<CreateQuestScreen> {
 
                 if (_isCompleted)
                   const Padding(
-                    padding: EdgeInsets.only(
-                      bottom: 12,
-                      left: 4,
-                    ),
+                    padding: EdgeInsets.only(bottom: 12, left: 4),
                     child: Text(
                       'Difficulty cannot be changed after completing a quest.',
                       style: TextStyle(
@@ -604,9 +567,7 @@ class _CreateQuestScreenState extends State<CreateQuestScreen> {
                     child: MainButtons(
                       text: loading
                           ? 'Saving...'
-                          : (_isEdit
-                              ? 'Save Changes'
-                              : 'Create Quest'),
+                          : (_isEdit ? 'Save Changes' : 'Create Quest'),
                       onPressed: _submit,
                     ),
                   ),

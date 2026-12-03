@@ -18,6 +18,5 @@ class QuestFormatters {
     return 'Due ${DateFormat('MMM d').format(d)} · $time';
   }
 
-  static String dueDetails(DateTime d) =>
-      DateFormat('MMM d, h:mm a').format(d);
+  static String dueDetails(DateTime d) => DateFormat('MMM d, h:mm a').format(d);
 }

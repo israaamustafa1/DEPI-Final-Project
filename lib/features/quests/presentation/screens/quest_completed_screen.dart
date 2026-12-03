@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:depi_final_project/component/buttons/main_button.dart';
 
@@ -24,8 +23,7 @@ class QuestCompletedScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool isMaxLevel = xpForNextLevel == null ||
-        xpForNextLevel! <= 0;
+    final bool isMaxLevel = xpForNextLevel == null || xpForNextLevel! <= 0;
 
     final double progress = isMaxLevel
         ? 1.0
@@ -42,36 +40,16 @@ class QuestCompletedScreen extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFF211B3D),
-              Color(0xFF17152D),
-              Color(0xFF17152D),
-            ],
+            colors: [Color(0xFF211B3D), Color(0xFF17152D), Color(0xFF17152D)],
           ),
         ),
         child: SafeArea(
           child: Stack(
             children: [
-              const Positioned(
-                top: 120,
-                left: 75,
-                child: _StarDot(),
-              ),
-              const Positioned(
-                top: 260,
-                right: 70,
-                child: _StarDot(),
-              ),
-              const Positioned(
-                top: 545,
-                left: 105,
-                child: _StarDot(),
-              ),
-              const Positioned(
-                bottom: 210,
-                right: 35,
-                child: _StarDot(),
-              ),
+              const Positioned(top: 120, left: 75, child: _StarDot()),
+              const Positioned(top: 260, right: 70, child: _StarDot()),
+              const Positioned(top: 545, left: 105, child: _StarDot()),
+              const Positioned(bottom: 210, right: 35, child: _StarDot()),
 
               SingleChildScrollView(
                 child: Padding(
@@ -157,9 +135,7 @@ class QuestCompletedScreen extends StatelessWidget {
                           color: const Color(0xFF30166B)
                               .withValues(alpha: 0.65),
                           borderRadius: BorderRadius.circular(17),
-                          border: Border.all(
-                            color: const Color(0xFF7650B5),
-                          ),
+                          border: Border.all(color: const Color(0xFF7650B5)),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -217,10 +193,8 @@ class QuestCompletedScreen extends StatelessWidget {
                               child: LinearProgressIndicator(
                                 value: progress,
                                 minHeight: 8,
-                                backgroundColor:
-                                    const Color(0xFF554078),
-                                valueColor:
-                                    const AlwaysStoppedAnimation(
+                                backgroundColor: const Color(0xFF554078),
+                                valueColor: const AlwaysStoppedAnimation(
                                   Color(0xFFC09AFF),
                                 ),
                               ),

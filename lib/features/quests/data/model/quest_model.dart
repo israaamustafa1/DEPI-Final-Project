@@ -1,22 +1,13 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 enum QuestDifficulty {
-  easy(
-    xp: 10,
-    title: 'Easy',
-    subtitle: 'Quick task or light daily habit',
-  ),
+  easy(xp: 10, title: 'Easy', subtitle: 'Quick task or light daily habit'),
   medium(
     xp: 20,
     title: 'Medium',
     subtitle: 'Focused session or solid milestone',
   ),
-  hard(
-    xp: 30,
-    title: 'Hard',
-    subtitle: 'Deep work or high-effort challenge',
-  );
+  hard(xp: 30, title: 'Hard', subtitle: 'Deep work or high-effort challenge');
 
   const QuestDifficulty({
     required this.xp,
@@ -72,15 +63,13 @@ class QuestModel {
     int? remainingSeconds,
     this.timerStatus = 'idle',
     this.timerUpdatedAt,
-  })  : remainingSeconds =
-            remainingSeconds ?? durationMinutes * 60,
-        assert(durationMinutes > 0),
-        assert((remainingSeconds ?? durationMinutes * 60) >= 0);
+  }) : remainingSeconds = remainingSeconds ?? durationMinutes * 60,
+       assert(durationMinutes > 0),
+       assert((remainingSeconds ?? durationMinutes * 60) >= 0);
 
- bool get isCompleted => status == QuestStatus.completed;
+  bool get isCompleted => status == QuestStatus.completed;
 
-bool get isOverdue =>
-    !isCompleted && DateTime.now().isAfter(dueDate);
+  bool get isOverdue => !isCompleted && DateTime.now().isAfter(dueDate);
 
   QuestModel copyWith({
     String? id,

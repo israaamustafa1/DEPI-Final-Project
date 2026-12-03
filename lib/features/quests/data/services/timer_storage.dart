@@ -1,15 +1,12 @@
-
 import 'package:shared_preferences/shared_preferences.dart';
 
 class TimerStorage {
   static String _remainingKey(String questId) =>
       'quest_timer_remaining_$questId';
 
-  static String _statusKey(String questId) =>
-      'quest_timer_status_$questId';
+  static String _statusKey(String questId) => 'quest_timer_status_$questId';
 
-  static String _endTimeKey(String questId) =>
-      'quest_timer_end_time_$questId';
+  static String _endTimeKey(String questId) => 'quest_timer_end_time_$questId';
 
   static String _sessionSecondsKey(String questId) =>
       'quest_timer_session_seconds_$questId';
@@ -23,30 +20,18 @@ class TimerStorage {
   }) async {
     final prefs = await SharedPreferences.getInstance();
 
-    await prefs.setInt(
-      _remainingKey(questId),
-      remainingSeconds,
-    );
+    await prefs.setInt(_remainingKey(questId), remainingSeconds);
 
-    await prefs.setString(
-      _statusKey(questId),
-      status,
-    );
+    await prefs.setString(_statusKey(questId), status);
 
     if (endTime != null && status == 'running') {
-      await prefs.setInt(
-        _endTimeKey(questId),
-        endTime.millisecondsSinceEpoch,
-      );
+      await prefs.setInt(_endTimeKey(questId), endTime.millisecondsSinceEpoch);
     } else {
       await prefs.remove(_endTimeKey(questId));
     }
 
     if (sessionSeconds != null && sessionSeconds > 0) {
-      await prefs.setInt(
-        _sessionSecondsKey(questId),
-        sessionSeconds,
-      );
+      await prefs.setInt(_sessionSecondsKey(questId), sessionSeconds);
     }
   }
 
