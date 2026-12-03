@@ -2,12 +2,14 @@
 import 'dart:async';
 
 import 'package:depi_final_project/features/quests/cubit/quest_cubit.dart';
+import 'package:depi_final_project/features/gamification/cubit/gamification_cubit.dart';
 import 'package:depi_final_project/features/quests/cubit/quest_state.dart';
 import 'package:depi_final_project/features/quests/cubit/timer_cubit.dart';
 import 'package:depi_final_project/features/quests/data/model/quest_model.dart';
 import 'package:depi_final_project/features/quests/data/services/timer_storage.dart';
 import 'package:depi_final_project/features/quests/presentation/screens/create_quest_screen.dart';
 import 'package:depi_final_project/features/quests/presentation/screens/quest_completed_screen.dart';
+import 'package:depi_final_project/features/quests/presentation/widgets/focus_timer_controls.dart';
 import 'package:depi_final_project/features/quests/presentation/widgets/status_chip.dart';
 import 'package:depi_final_project/features/quests/presentation/widgets/xp_badge.dart';
 import 'package:depi_final_project/features/quests/utils/quest_formatters.dart';
@@ -74,10 +76,34 @@ class _QuestDetailsScreenState extends State<QuestDetailsScreen> {
     }
   }
 
-  void _edit(BuildContext context, QuestModel quest) {
+  Future<void> _edit(
+    BuildContext context,
+    QuestModel quest,
+  ) async {
     final cubit = context.read<QuestCubit>();
+    final timer = context.read<TimerCubit>();
 
-    Navigator.push(
+    // Pause the timer before editing so the remaining time is accurate.
+    if (timer.state.status == TimerStatus.running) {
+      timer.pause();
+    }
+
+    await TimerStorage.save(
+      questId: quest.id,
+      remainingSeconds: timer.state.remainingSeconds,
+      status: timer.state.status.name,
+      sessionSeconds: timer.sessionSeconds,
+    );
+
+    await cubit.saveTimerState(
+      questId: quest.id,
+      remainingSeconds: timer.state.remainingSeconds,
+      timerStatus: timer.state.status.name,
+    );
+
+    if (!context.mounted) return;
+
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => BlocProvider.value(
@@ -128,7 +154,10 @@ class _QuestDetailsScreenState extends State<QuestDetailsScreen> {
       _isCompleting = true;
     });
 
-    context.read<QuestCubit>().completeQuest(widget.questId);
+    context.read<QuestCubit>().completeQuest(
+      widget.questId,
+      gamificationCubit: context.read<GamificationCubit>(),
+    );
   }
 
   void _handleCompletion(
@@ -299,7 +328,12 @@ class _QuestDetailsScreenState extends State<QuestDetailsScreen> {
                   ),
                   SafeArea(
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
+                      padding: const EdgeInsets.fromLTRB(
+                        20,
+                        12,
+                        20,
+                        30,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -390,6 +424,55 @@ class _InfoCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           XpBadge(xp: quest.xp),
+          if (quest.isOverdue) ...[
+            const Gap(14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.errorColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: AppColors.errorColor.withValues(alpha: 0.6),
+                ),
+              ),
+              child: const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.warning_amber_rounded,
+                    color: AppColors.errorColor,
+                    size: 22,
+                  ),
+                  Gap(10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Deadline has passed!',
+                          style: TextStyle(
+                            color: AppColors.errorColor,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
+                        ),
+                        Gap(4),
+                        Text(
+                          'This quest is overdue. You can still complete or delete it.',
+                          style: TextStyle(
+                            color: AppColors.offWhite,
+                            fontSize: 12,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const Gap(14),
           Text(
             quest.title,
@@ -521,7 +604,7 @@ class _FocusTimerCardState extends State<_FocusTimerCard>
 
     _restoreTimer();
 
-    // حفظ محلي دوري كل 5 ثوانٍ.
+    // Save locally every five seconds.
     _localSaveTimer = Timer.periodic(
       const Duration(seconds: 5),
       (_) {
@@ -543,13 +626,17 @@ class _FocusTimerCardState extends State<_FocusTimerCard>
       final localStatus =
           await TimerStorage.getStatus(widget.quest.id);
 
+      final localEndTime =
+          await TimerStorage.getEndTime(widget.quest.id);
+
+      final localSessionSeconds =
+          await TimerStorage.getSessionSeconds(widget.quest.id);
+
       if (!mounted) return;
 
-      final seconds =
-          localSeconds ?? widget.quest.remainingSeconds;
+      final seconds = localSeconds ?? widget.quest.remainingSeconds;
 
-      final savedStatus =
-          localStatus ?? widget.quest.timerStatus;
+      final savedStatus = localStatus ?? widget.quest.timerStatus;
 
       final status = TimerStatus.values.firstWhere(
         (value) => value.name == savedStatus,
@@ -559,6 +646,9 @@ class _FocusTimerCardState extends State<_FocusTimerCard>
       timer.restore(
         remainingSeconds: seconds,
         status: status,
+        endTime: localEndTime,
+        sessionSeconds:
+            localSessionSeconds ?? widget.quest.durationMinutes * 60,
       );
     } catch (_) {
       if (!mounted) return;
@@ -566,6 +656,7 @@ class _FocusTimerCardState extends State<_FocusTimerCard>
       timer.restore(
         remainingSeconds: widget.quest.remainingSeconds,
         status: TimerStatus.paused,
+        sessionSeconds: widget.quest.durationMinutes * 60,
       );
     } finally {
       if (mounted) {
@@ -595,9 +686,11 @@ class _FocusTimerCardState extends State<_FocusTimerCard>
         questId: widget.quest.id,
         remainingSeconds: currentState.remainingSeconds,
         status: currentState.status.name,
+        endTime: timer.endTime,
+        sessionSeconds: timer.sessionSeconds,
       );
     } catch (_) {
-      // فشل التخزين المحلي لا يوقف التايمر.
+      // Local storage failure should not stop the timer.
     }
 
     if (questCubit == null || !questCubit.isLoggedIn) return;
@@ -631,16 +724,53 @@ class _FocusTimerCardState extends State<_FocusTimerCard>
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
-      final timer = _timerCubit;
-
-      if (timer != null &&
-          !timer.isClosed &&
-          timer.state.status == TimerStatus.running) {
-        timer.pause();
-      }
-
+      // Do not pause the timer.
+      // Save its actual end time so it keeps counting in the background.
       _persistTimer(forceFirestore: true);
     }
+
+    if (state == AppLifecycleState.resumed) {
+      final timer = _timerCubit;
+
+      if (timer != null && !timer.isClosed) {
+        timer.refresh();
+        _persistTimer(forceFirestore: true);
+      }
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _FocusTimerCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (oldWidget.quest.durationMinutes !=
+        widget.quest.durationMinutes) {
+      _syncUpdatedDuration();
+    }
+  }
+
+  Future<void> _syncUpdatedDuration() async {
+    final timer = _timerCubit;
+
+    if (timer == null || timer.isClosed) return;
+
+    // Remove old local timer data so it cannot override the edited duration.
+    await TimerStorage.clear(widget.quest.id);
+
+    if (!mounted) return;
+
+    final status = TimerStatus.values.firstWhere(
+      (value) => value.name == widget.quest.timerStatus,
+      orElse: () => TimerStatus.idle,
+    );
+
+    timer.updateDuration(
+      durationSeconds: widget.quest.durationMinutes * 60,
+      remainingSeconds: widget.quest.remainingSeconds,
+      status: status,
+    );
+
+    await _persistTimer(forceFirestore: true);
   }
 
   @override
@@ -716,33 +846,6 @@ class _FocusTimerCardState extends State<_FocusTimerCard>
     );
   }
 
-  Widget _btn(
-    String text,
-    VoidCallback onTap, {
-    required bool enabled,
-    Color bg = AppColors.surfaceContainerColor,
-    Color textColor = AppColors.whiteColor,
-    Color? border,
-  }) {
-    return Expanded(
-      child: IgnorePointer(
-        ignoring: !enabled,
-        child: Opacity(
-          opacity: enabled ? 1 : 0.4,
-          child: MainButtons(
-            text: text,
-            height: 44,
-            bRadius: 12,
-            bgColor: bg,
-            textColor: textColor,
-            borderColor: border,
-            onPressed: onTap,
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _timeInput({
     required String hint,
     required TextEditingController controller,
@@ -810,9 +913,6 @@ class _FocusTimerCardState extends State<_FocusTimerCard>
       ),
       child: BlocBuilder<TimerCubit, TimerState>(
         builder: (context, t) {
-          final idle = t.status == TimerStatus.idle;
-          final running = t.status == TimerStatus.running;
-          final paused = t.status == TimerStatus.paused;
           final completed = widget.quest.isCompleted;
 
           return Column(
@@ -862,53 +962,16 @@ class _FocusTimerCardState extends State<_FocusTimerCard>
                 ),
               ),
               const Gap(16),
-              Row(
-                children: [
-                  _btn(
-                    'Start',
-                    () => _startTimer(timer),
-                    enabled: idle && !completed && !_isRestoring,
-                    bg: AppColors.primaryColor,
-                  ),
-                  const Gap(8),
-                  _btn(
-                    'Pause',
-                    () => _performTimerAction(timer.pause),
-                    enabled: running && !completed && !_isRestoring,
-                  ),
-                  const Gap(8),
-                  _btn(
-                    'Resume',
-                    () => _performTimerAction(timer.resume),
-                    enabled: paused && !completed && !_isRestoring,
-                  ),
-                ],
-              ),
-              const Gap(8),
-              Row(
-                children: [
-                  _btn(
-                    'Reset',
-                    () => _performTimerAction(timer.reset),
-                    enabled: timer.canReset &&
-                        !completed &&
-                        !_isRestoring,
-                    bg: Colors.transparent,
-                    textColor: AppColors.outlineColor,
-                    border: outline,
-                  ),
-                  const Gap(8),
-                  _btn(
-                    'Restart',
-                    () => _performTimerAction(timer.restart),
-                    enabled: !idle &&
-                        !completed &&
-                        !_isRestoring,
-                    bg: Colors.transparent,
-                    textColor: AppColors.outlineColor,
-                    border: outline,
-                  ),
-                ],
+              FocusTimerControls(
+                status: t.status,
+                isEnabled: !completed && !_isRestoring,
+                canReset: timer.canReset,
+                canRestart: t.status != TimerStatus.idle,
+                onStart: () => _startTimer(timer),
+                onPause: () => _performTimerAction(timer.pause),
+                onResume: () => _performTimerAction(timer.resume),
+                onReset: () => _performTimerAction(timer.reset),
+                onRestart: () => _performTimerAction(timer.restart),
               ),
               const Gap(20),
               Divider(color: outline),

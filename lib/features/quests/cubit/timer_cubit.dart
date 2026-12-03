@@ -40,39 +40,131 @@ class TimerCubit extends Cubit<TimerState> {
     this.initialSeconds = 25 * 60,
     int? restoredSeconds,
     TimerStatus restoredStatus = TimerStatus.idle,
+    int? restoredSessionSeconds,
+    DateTime? restoredEndTime,
   })  : assert(initialSeconds > 0),
-        assert((restoredSeconds ?? initialSeconds) >= 0),
-        _restartSeconds = initialSeconds,
+        _sessionSeconds = restoredSessionSeconds ?? initialSeconds,
         super(
-          TimerState(
-            remainingSeconds: restoredSeconds ?? initialSeconds,
-            status: restoredStatus == TimerStatus.running
-                ? TimerStatus.paused
-                : restoredStatus,
+          _createInitialState(
+            initialSeconds: initialSeconds,
+            restoredSeconds: restoredSeconds,
+            restoredStatus: restoredStatus,
+            restoredEndTime: restoredEndTime,
           ),
-        );
+        ) {
+    if (state.status == TimerStatus.running) {
+      _endTime = restoredEndTime;
+      _startTicker();
+    }
+  }
 
   final int initialSeconds;
 
   Timer? _ticker;
 
-  int _restartSeconds;
+  int _sessionSeconds;
+
+  DateTime? _endTime;
+
+  DateTime? get endTime => _endTime;
+
+  int get sessionSeconds => _sessionSeconds;
 
   bool get canReset =>
       state.status != TimerStatus.idle ||
-      state.remainingSeconds != initialSeconds;
+      state.remainingSeconds != _sessionSeconds;
+
+  static TimerState _createInitialState({
+    required int initialSeconds,
+    required int? restoredSeconds,
+    required TimerStatus restoredStatus,
+    required DateTime? restoredEndTime,
+  }) {
+    final seconds = (restoredSeconds ?? initialSeconds).clamp(
+      0,
+      2147483647,
+    );
+
+    if (restoredStatus == TimerStatus.running &&
+        restoredEndTime != null) {
+      final remaining = _calculateRemaining(restoredEndTime);
+
+      return TimerState(
+        remainingSeconds: remaining,
+        status: remaining == 0
+            ? TimerStatus.finished
+            : TimerStatus.running,
+      );
+    }
+
+    return TimerState(
+      remainingSeconds: seconds,
+      status: seconds == 0
+          ? TimerStatus.finished
+          : restoredStatus == TimerStatus.running
+              ? TimerStatus.paused
+              : restoredStatus,
+    );
+  }
+
+  static int _calculateRemaining(DateTime endTime) {
+    final difference = endTime.difference(DateTime.now());
+
+    if (difference.inMilliseconds <= 0) return 0;
+
+    return (difference.inMilliseconds / 1000).ceil();
+  }
+
+  int _currentRemaining() {
+    if (state.status == TimerStatus.running && _endTime != null) {
+      return _calculateRemaining(_endTime!);
+    }
+
+    return state.remainingSeconds;
+  }
 
   void restore({
     required int remainingSeconds,
     required TimerStatus status,
+    DateTime? endTime,
+    int? sessionSeconds,
   }) {
     _ticker?.cancel();
+    _ticker = null;
 
-    final safeSeconds =
-        remainingSeconds < 0 ? 0 : remainingSeconds;
+    _endTime = null;
 
-    _restartSeconds =
-        safeSeconds == 0 ? initialSeconds : safeSeconds;
+    if (sessionSeconds != null && sessionSeconds > 0) {
+      _sessionSeconds = sessionSeconds;
+    }
+
+    final safeSeconds = remainingSeconds < 0 ? 0 : remainingSeconds;
+
+    if (status == TimerStatus.running && endTime != null) {
+      final actualRemaining = _calculateRemaining(endTime);
+
+      if (actualRemaining == 0) {
+        emit(
+          const TimerState(
+            remainingSeconds: 0,
+            status: TimerStatus.finished,
+          ),
+        );
+        return;
+      }
+
+      _endTime = endTime;
+
+      emit(
+        TimerState(
+          remainingSeconds: actualRemaining,
+          status: TimerStatus.running,
+        ),
+      );
+
+      _startTicker();
+      return;
+    }
 
     emit(
       TimerState(
@@ -94,12 +186,18 @@ class TimerCubit extends Cubit<TimerState> {
   void pause() {
     if (state.status != TimerStatus.running) return;
 
+    final remaining = _currentRemaining();
+
     _ticker?.cancel();
+    _ticker = null;
+    _endTime = null;
 
     emit(
       TimerState(
-        remainingSeconds: state.remainingSeconds,
-        status: TimerStatus.paused,
+        remainingSeconds: remaining,
+        status: remaining == 0
+            ? TimerStatus.finished
+            : TimerStatus.paused,
       ),
     );
   }
@@ -111,12 +209,12 @@ class TimerCubit extends Cubit<TimerState> {
 
   void reset() {
     _ticker?.cancel();
-
-    _restartSeconds = initialSeconds;
+    _ticker = null;
+    _endTime = null;
 
     emit(
       TimerState(
-        remainingSeconds: initialSeconds,
+        remainingSeconds: _sessionSeconds,
         status: TimerStatus.idle,
       ),
     );
@@ -124,15 +222,22 @@ class TimerCubit extends Cubit<TimerState> {
 
   void restart() {
     _ticker?.cancel();
+    _ticker = null;
+
+    if (_sessionSeconds <= 0) return;
+
+    _endTime = DateTime.now().add(
+      Duration(seconds: _sessionSeconds),
+    );
 
     emit(
       TimerState(
-        remainingSeconds: _restartSeconds,
+        remainingSeconds: _sessionSeconds,
         status: TimerStatus.running,
       ),
     );
 
-    _run();
+    _startTicker();
   }
 
   void addTime({
@@ -145,7 +250,24 @@ class TimerCubit extends Cubit<TimerState> {
 
     if (addedSeconds <= 0) return;
 
-    _restartSeconds += addedSeconds;
+    final currentRemaining = _currentRemaining();
+
+    _sessionSeconds += addedSeconds;
+
+    if (state.status == TimerStatus.running && _endTime != null) {
+      _endTime = _endTime!.add(
+        Duration(seconds: addedSeconds),
+      );
+
+      emit(
+        TimerState(
+          remainingSeconds: currentRemaining + addedSeconds,
+          status: TimerStatus.running,
+        ),
+      );
+
+      return;
+    }
 
     final nextStatus = state.status == TimerStatus.finished
         ? TimerStatus.paused
@@ -153,16 +275,55 @@ class TimerCubit extends Cubit<TimerState> {
 
     emit(
       TimerState(
-        remainingSeconds: state.remainingSeconds + addedSeconds,
+        remainingSeconds: currentRemaining + addedSeconds,
         status: nextStatus,
       ),
     );
   }
 
-  void _run() {
-    _ticker?.cancel();
+  void updateDuration({
+    required int durationSeconds,
+    required int remainingSeconds,
+    required TimerStatus status,
+  }) {
+    if (durationSeconds <= 0) return;
 
+    _ticker?.cancel();
+    _ticker = null;
+    _endTime = null;
+
+    _sessionSeconds = durationSeconds;
+
+    final safeRemaining = remainingSeconds < 0
+        ? 0
+        : remainingSeconds;
+
+    emit(
+      TimerState(
+        remainingSeconds: safeRemaining,
+        status: safeRemaining == 0
+            ? TimerStatus.finished
+            : status == TimerStatus.running
+                ? TimerStatus.paused
+                : status,
+      ),
+    );
+  }
+
+  void refresh() {
+    if (state.status != TimerStatus.running || _endTime == null) {
+      return;
+    }
+
+    _updateFromEndTime();
+  }
+
+  void _run() {
     if (state.remainingSeconds <= 0) return;
+
+    _endTime = DateTime.now().add(
+      Duration(seconds: state.remainingSeconds),
+    );
 
     emit(
       TimerState(
@@ -171,32 +332,49 @@ class TimerCubit extends Cubit<TimerState> {
       ),
     );
 
+    _startTicker();
+  }
+
+  void _startTicker() {
+    _ticker?.cancel();
+
     _ticker = Timer.periodic(
       const Duration(seconds: 1),
       (_) {
         if (isClosed) return;
-
-        final next = state.remainingSeconds - 1;
-
-        if (next <= 0) {
-          _ticker?.cancel();
-
-          emit(
-            const TimerState(
-              remainingSeconds: 0,
-              status: TimerStatus.finished,
-            ),
-          );
-        } else {
-          emit(
-            TimerState(
-              remainingSeconds: next,
-              status: TimerStatus.running,
-            ),
-          );
-        }
+        _updateFromEndTime();
       },
     );
+  }
+
+  void _updateFromEndTime() {
+    if (_endTime == null) return;
+
+    final remaining = _calculateRemaining(_endTime!);
+
+    if (remaining <= 0) {
+      _ticker?.cancel();
+      _ticker = null;
+      _endTime = null;
+
+      emit(
+        const TimerState(
+          remainingSeconds: 0,
+          status: TimerStatus.finished,
+        ),
+      );
+
+      return;
+    }
+
+    if (remaining != state.remainingSeconds) {
+      emit(
+        TimerState(
+          remainingSeconds: remaining,
+          status: TimerStatus.running,
+        ),
+      );
+    }
   }
 
   @override

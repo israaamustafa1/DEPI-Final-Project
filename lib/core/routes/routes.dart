@@ -7,8 +7,15 @@ import 'package:depi_final_project/features/dashboard/presentation/dashboard_scr
 import 'package:depi_final_project/features/gamification/presentation/screens/badge_collection_screen.dart';
 import 'package:depi_final_project/features/gamification/presentation/screens/level_rewards_screen.dart';
 import 'package:depi_final_project/features/gamification/presentation/screens/statistics_screen.dart';
+import 'package:depi_final_project/features/profile/screens/edit_profile_screen.dart';
+import 'package:depi_final_project/features/profile/screens/profile_screen.dart';
+import 'package:depi_final_project/features/profile/screens/settings_screen.dart';
+import 'package:depi_final_project/features/profile/screens/update_password_screen.dart';
 import 'package:depi_final_project/features/quests/presentation/screens/my_quests_screen.dart';
 import 'package:depi_final_project/features/welcome/welcome_screen.dart';
+import 'package:depi_final_project/core/widgets/app_bottom_navigation.dart';
+import 'package:depi_final_project/core/widgets/coming_soon_placeholder.dart';
+import 'package:depi_final_project/core/widgets/main_shell_scaffold.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -24,11 +31,21 @@ class Routes {
   static const String register = '/register';
   static const String login = '/login';
   static const String resetPassword = '/resetPassword';
+
   static const String dashboard = '/dashboard';
   static const String statistics = '/statistics';
   static const String badges = '/badges';
   static const String levelRewards = '/levelRewards';
+
   static const String myQuests = '/my-quests';
+  static const String friends = '/friends';
+  static const String challenges = '/challenges';
+  static const String profile = '/profile';
+  static const String editProfile = '/editProfile';
+  static const String settings = '/settings';
+  static const String updatePassword = '/updatePassword';
+
+
 
   /// Entry screens that a signed-in user should never see.
   static const Set<String> _guestOnly = {
@@ -44,6 +61,9 @@ class Routes {
     badges,
     levelRewards,
     myQuests,
+    friends,
+    challenges,
+    profile,
   };
 
   static final routes = GoRouter(
@@ -90,25 +110,109 @@ class Routes {
         path: resetPassword,
         builder: (context, state) => ForgotPasswordScreen(),
       ),
+
       GoRoute(
-        path: dashboard,
-        builder: (context, state) => const DashboardScreen(),
+        path: settings ,
+        builder: (context, state) => SettingsScreen(),
       ),
+
+      GoRoute(
+        path: updatePassword ,
+        builder: (context, state) => UpdatePasswordScreen(),
+      ),
+
+      GoRoute(
+        path: editProfile ,
+        builder: (context, state) => EditProfileScreen(),
+      ),
+
+      // Main bottom-navigation shell:
+      // Home, Quests, Friends, Challenges, Profile.
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return MainShellScaffold(
+            navigationShell: navigationShell,
+          );
+        },
+        branches: [
+          // 0 - Home
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: dashboard,
+                builder: (context, state) => const DashboardScreen(),
+              ),
+              GoRoute(
+                path: badges,
+                builder: (context, state) =>
+                    const BadgeCollectionScreen(),
+              ),
+
+              GoRoute(
+                path: Routes.editProfile,
+                builder: (context, state) => const EditProfileScreen(),
+              ),
+            ],
+          ),
+
+          // 1 - Quests
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: myQuests,
+                builder: (context, state) => MyQuestsScreen(),
+              ),
+            ],
+          ),
+
+          // 2 - Friends
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: friends,
+                builder: (context, state) => ComingSoonPlaceholder(
+                  title: MainTabs.friends.label,
+                  icon: MainTabs.friends.icon,
+                ),
+              ),
+            ],
+          ),
+
+          // 3 - Challenges
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: challenges,
+                builder: (context, state) => ComingSoonPlaceholder(
+                  title: MainTabs.challenges.label,
+                  icon: MainTabs.challenges.icon,
+                ),
+              ),
+            ],
+          ),
+
+          // 4 - Profile
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: profile,
+                builder: (context, state) => ProfileScreen(),
+              ),
+            ],
+          ),
+
+
+        ],
+      ),
+
+      // Screens outside the bottom-navigation shell.
       GoRoute(
         path: statistics,
         builder: (context, state) => const StatisticsScreen(),
       ),
       GoRoute(
-        path: badges,
-        builder: (context, state) => const BadgeCollectionScreen(),
-      ),
-      GoRoute(
         path: levelRewards,
         builder: (context, state) => const LevelRewardsScreen(),
-      ),
-      GoRoute(
-        path: myQuests,
-        builder: (context, state) => MyQuestsScreen(),
       ),
     ],
   );

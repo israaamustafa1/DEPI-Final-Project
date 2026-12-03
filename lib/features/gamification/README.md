@@ -52,22 +52,26 @@ final cubit = context.read<GamificationCubit>();
 await cubit.loadProgress(firebaseAuth.currentUser!.uid);
 ```
 
-After Quest Management confirms completion:
+Quest completion is coordinated by `QuestCubit` and `GamificationCubit`. The
+Gamification Firestore transaction reads the Quest's stored `xp` value, marks
+the Quest completed, and updates progress + the duplicate guard atomically:
 
 ```dart
 final result = await context.read<GamificationCubit>().completeQuest(
-  userId: firebaseAuth.currentUser!.uid,
+  userId: currentUser.uid,
   questId: quest.id,
-  xpReward: quest.xpReward,
-  completedAt: DateTime.now(),
-  isCompleted: quest.isCompleted,
 );
 ```
 
 Read `state.progress` for current totals and `state.lastUpdate` for newly unlocked badges/titles and level-up information. Do not calculate gamification rules in widgets.
 
 ## Integration notes
-- The current uploaded `lib.zip` does not include Quest Management, Dashboard, Friends or Challenges files. This module is therefore prepared around the Quest completion contract above, but those modules are not wired into it yet.
-- Add `GamificationCubit` to a `BlocProvider` at the appropriate authenticated app/screen scope when the signed-in user lifecycle is finalized. It is intentionally not injected globally in `main.dart` because the uploaded project currently only provides `AuthCubit` and has no authenticated home/dashboard route.
-- Confirm Firestore security rules permit the authenticated user to read/write only their own `users/{userId}/gamification` documents. Security rules were not included in the uploaded archive and were not changed.
-- Existing XP/level mock values in Figma/screens should be aligned with these thresholds when those screens are integrated.
+- `QuestModel.xp` is the reward set by Quest Management. Gamification must use
+  that stored value and must not recalculate it from difficulty.
+- `GamificationService` owns XP totals, level thresholds, streaks, badges and
+  titles. `users/{uid}.xp` and `users/{uid}.level` are compatibility mirrors.
+- The completion transaction writes Quest status, Gamification progress,
+  processed-quest idempotency record and user compatibility fields together.
+- Confirm Firestore security rules permit the authenticated user to access only
+  their own Quest and Gamification records. Rules were not included in this
+  source archive and were not changed.

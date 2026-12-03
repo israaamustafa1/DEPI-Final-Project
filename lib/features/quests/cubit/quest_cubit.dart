@@ -5,7 +5,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:depi_final_project/features/quests/cubit/quest_state.dart';
 import 'package:depi_final_project/features/quests/data/model/quest_model.dart';
 import 'package:depi_final_project/features/quests/data/services/quest_service.dart';
+import 'package:depi_final_project/features/gamification/cubit/gamification_cubit.dart';
+import 'package:depi_final_project/features/gamification/data/services/gamification_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 class QuestCubit extends Cubit<QuestState> {
@@ -49,13 +52,27 @@ class QuestCubit extends Cubit<QuestState> {
           _quests = quests;
           emit(QuestListLoaded(quests));
         },
-        onError: (_) {
-          emit(
-            QuestListError(
-              'Could not load your quests. Please try again.',
-            ),
-          );
-        },
+        onError: (Object error, StackTrace stackTrace) {
+  debugPrint('========== QUEST LOAD ERROR ==========');
+
+  if (error is FirebaseException) {
+    debugPrint('Firebase Error Code: ${error.code}');
+    debugPrint('Firebase Error Message: ${error.message}');
+    debugPrint('Firebase Plugin: ${error.plugin}');
+  } else {
+    debugPrint('Error Type: ${error.runtimeType}');
+    debugPrint('Error: $error');
+  }
+
+  debugPrint('Stack Trace: $stackTrace');
+  debugPrint('======================================');
+
+  emit(
+    QuestListError(
+      'Could not load your quests. Please try again.',
+    ),
+  );
+},
       );
     } catch (e) {
       emit(
@@ -124,21 +141,58 @@ class QuestCubit extends Cubit<QuestState> {
     }
   }
 
-  Future<void> completeQuest(String questId) async {
+  Future<void> completeQuest(
+    String questId, {
+    required GamificationCubit gamificationCubit,
+  }) async {
     emit(QuestActionLoading());
 
     try {
-      final result = await _service.completeQuest(
-        _uid,
-        questId,
+      // The shared Firestore transaction reads the stored Quest XP reward,
+      // marks the Quest complete, and updates Gamification atomically.
+      final update = await gamificationCubit.completeQuest(
+        userId: _uid,
+        questId: questId,
+      );
+      if (update == null) {
+        throw Exception(
+          gamificationCubit.state.errorMessage ??
+              'Could not update Gamification progress.',
+        );
+      }
+
+      final level = GamificationService.getLevelProgress(
+        update.progress.totalXp,
+      );
+      final previousLevelXp = GamificationService.levels
+          .firstWhere((item) => item.level == level.currentLevel)
+          .requiredTotalXp;
+      int? nextLevelXp;
+      for (final definition in GamificationService.levels) {
+        if (definition.level > level.currentLevel) {
+          nextLevelXp = definition.requiredTotalXp;
+          break;
+        }
+      }
+
+      final result = QuestCompletionResult(
+        xpEarned: update.xpAwarded,
+        totalXp: update.progress.totalXp,
+        level: level.currentLevel,
+        previousLevelXp: previousLevelXp,
+        currentLevelXp: level.xpIntoCurrentLevel,
+        nextLevelXp: nextLevelXp,
+        xpForNextLevel: level.isMaxLevel
+            ? null
+            : level.xpRequiredForNextLevel,
+        leveledUp: update.didLevelUp,
+        alreadyCompleted: update.wasDuplicateQuest,
       );
 
-      emit(
-        QuestActionSuccess(
-          QuestAction.complete,
-          completionResult: result,
-        ),
-      );
+      emit(QuestActionSuccess(
+        QuestAction.complete,
+        completionResult: result,
+      ));
     } on FirebaseException catch (e) {
       emit(
         QuestActionError(
