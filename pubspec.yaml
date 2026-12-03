@@ -68,7 +68,6 @@ flutter:
 
   # ADDED: assets folders
   assets:
-    - assets/icons/
     - assets/images/
 
   # ADDED: custom fonts

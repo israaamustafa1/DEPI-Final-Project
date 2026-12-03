@@ -56,4 +56,22 @@ void main() {
     expect(r.currentLevel, 2);
     expect(r.newlyUnlockedTitles.map((t) => t.name), ['Moon Walker']);
   });
+  test('reaching exactly 200 XP unlocks Level 2', () {
+  final r = award(
+    const GamificationProgress(totalXp: 190),
+    'q-exact-level-up',
+    10,
+    DateTime(2026, 1, 1),
+  );
+
+  expect(r.progress.totalXp, 200);
+  expect(r.xpAwarded, 10);
+  expect(r.didLevelUp, isTrue);
+  expect(r.previousLevel, 1);
+  expect(r.currentLevel, 2);
+  expect(
+    r.newlyUnlockedTitles.map((t) => t.name),
+    contains('Moon Walker'),
+  );
+});
 }

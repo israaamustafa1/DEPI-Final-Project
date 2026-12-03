@@ -17,9 +17,6 @@ class FakeGamificationCubit extends Cubit<GamificationState>
   Future<GamificationUpdateResult?> completeQuest({
     required String userId,
     required String questId,
-    required int xpReward,
-    required DateTime completedAt,
-    required bool isCompleted,
   }) async => null;
 
   @override

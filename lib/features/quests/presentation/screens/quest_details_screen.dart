@@ -2,6 +2,7 @@
 import 'dart:async';
 
 import 'package:depi_final_project/features/quests/cubit/quest_cubit.dart';
+import 'package:depi_final_project/features/gamification/cubit/gamification_cubit.dart';
 import 'package:depi_final_project/features/quests/cubit/quest_state.dart';
 import 'package:depi_final_project/features/quests/cubit/timer_cubit.dart';
 import 'package:depi_final_project/features/quests/data/model/quest_model.dart';
@@ -153,7 +154,10 @@ class _QuestDetailsScreenState extends State<QuestDetailsScreen> {
       _isCompleting = true;
     });
 
-    context.read<QuestCubit>().completeQuest(widget.questId);
+    context.read<QuestCubit>().completeQuest(
+      widget.questId,
+      gamificationCubit: context.read<GamificationCubit>(),
+    );
   }
 
   void _handleCompletion(

@@ -7,14 +7,14 @@ import 'gamification_service.dart';
 ///
 /// Firestore layout:
 /// users/{userId}/gamification/progress
-/// users/{userId}/gamification/processed_quests/{questId}
+/// users/{userId}/gamification/processed_quests/items/{questId}
 ///
 /// The transaction makes XP awarding idempotent across devices.
 class GamificationFirestoreService {
   final FirebaseFirestore _firestore;
 
   GamificationFirestoreService({FirebaseFirestore? firestore})
-      : _firestore = firestore ?? FirebaseFirestore.instance;
+    : _firestore = firestore ?? FirebaseFirestore.instance;
 
   DocumentReference<Map<String, dynamic>> _progressRef(String userId) =>
       _firestore
@@ -26,34 +26,66 @@ class GamificationFirestoreService {
   DocumentReference<Map<String, dynamic>> _processedQuestRef(
     String userId,
     String questId,
-  ) =>
-      _firestore
-          .collection('users')
-          .doc(userId)
-          .collection('gamification')
-          .doc('processed_quests')
-          .collection('items')
-          .doc(questId);
+  ) => _firestore
+      .collection('users')
+      .doc(userId)
+      .collection('gamification')
+      .doc('processed_quests')
+      .collection('items')
+      .doc(questId);
 
+  /// Reads progress and safely migrates legacy XP when necessary.
+  ///
+  /// During migration, the greater XP value is preserved so that
+  /// previously awarded XP is never lost.
   Future<GamificationProgress> getProgress(String userId) async {
     _validateUserId(userId);
-    final snapshot = await _progressRef(userId).get();
-    return GamificationProgress.fromMap(snapshot.data());
+
+    final progressRef = _progressRef(userId);
+    final userRef = _firestore.collection('users').doc(userId);
+
+    return _firestore.runTransaction<GamificationProgress>((transaction) async {
+      final progressSnapshot = await transaction.get(progressRef);
+      final userSnapshot = await transaction.get(userRef);
+
+      final legacyXp = userSnapshot.exists
+          ? ((userSnapshot.data()?['xp'] as num?)?.toInt() ?? 0)
+          : 0;
+
+      final safeLegacyXp = legacyXp < 0 ? 0 : legacyXp;
+
+      final existingProgress = progressSnapshot.exists
+          ? GamificationProgress.fromMap(progressSnapshot.data())
+          : const GamificationProgress();
+
+      final preservedXp = existingProgress.totalXp > safeLegacyXp
+          ? existingProgress.totalXp
+          : safeLegacyXp;
+
+      final migratedProgress = existingProgress.copyWith(totalXp: preservedXp);
+
+      if (!progressSnapshot.exists ||
+          migratedProgress.totalXp != existingProgress.totalXp) {
+        transaction.set(progressRef, migratedProgress.toMap());
+      }
+
+      return migratedProgress;
+    });
   }
 
-  /// Call only after Quest Management has successfully marked the Quest
-  /// completed. xpReward must come from the Quest record, not be recalculated.
+  /// Atomically completes a Quest and awards its stored XP reward.
+  ///
+  /// Quest Management owns the reward value.
+  /// Gamification owns XP, levels, streaks and rewards calculations.
+  ///
+  /// The Quest status, progress, processed record and legacy user mirrors
+  /// are committed in one Firestore transaction.
   Future<GamificationUpdateResult> completeQuest({
     required String userId,
     required String questId,
-    required int xpReward,
-    required DateTime completedAt,
-    required bool isCompleted,
   }) async {
     _validateUserId(userId);
-    if (!isCompleted) {
-      throw StateError('XP can only be awarded for a completed Quest.');
-    }
+
     if (questId.trim().isEmpty || questId.contains('/')) {
       throw ArgumentError.value(
         questId,
@@ -61,23 +93,61 @@ class GamificationFirestoreService {
         'Quest ID must be a non-empty Firestore document ID.',
       );
     }
-    if (xpReward <= 0) {
-      throw ArgumentError.value(xpReward, 'xpReward', 'Must be greater than 0.');
-    }
 
     final progressRef = _progressRef(userId);
     final processedRef = _processedQuestRef(userId, questId);
+    final userRef = _firestore.collection('users').doc(userId);
+    final questRef = userRef.collection('quests').doc(questId);
 
-    return _firestore.runTransaction<GamificationUpdateResult>((transaction) async {
-      // All transaction reads happen before any writes.
+    final completedAt = DateTime.now();
+
+    return _firestore.runTransaction<GamificationUpdateResult>((
+      transaction,
+    ) async {
+      // All reads must happen before any transaction writes.
+      final questSnapshot = await transaction.get(questRef);
       final progressSnapshot = await transaction.get(progressRef);
       final processedSnapshot = await transaction.get(processedRef);
-      final current = GamificationProgress.fromMap(progressSnapshot.data());
+      final userSnapshot = await transaction.get(userRef);
 
-      final previousLevel =
-          GamificationService.getLevelProgress(current.totalXp).currentLevel;
+      if (!questSnapshot.exists) {
+        throw StateError('Quest not found.');
+      }
 
+      if (!userSnapshot.exists) {
+        throw StateError('User account not found.');
+      }
+
+      final userData = userSnapshot.data()!;
+      final legacyXp = (userData['xp'] as num?)?.toInt() ?? 0;
+      final safeLegacyXp = legacyXp < 0 ? 0 : legacyXp;
+
+      final storedProgress = progressSnapshot.exists
+          ? GamificationProgress.fromMap(progressSnapshot.data())
+          : const GamificationProgress();
+
+      // Preserve XP if the legacy user document is ahead of progress.
+      final preservedXp = storedProgress.totalXp > safeLegacyXp
+          ? storedProgress.totalXp
+          : safeLegacyXp;
+
+      final current = storedProgress.copyWith(totalXp: preservedXp);
+
+      final previousLevel = GamificationService.getLevelProgress(
+        current.totalXp,
+      ).currentLevel;
+
+      final questData = questSnapshot.data()!;
+
+      // Case 1: This Quest has already been processed by the new system.
       if (processedSnapshot.exists) {
+        transaction.set(progressRef, current.toMap());
+
+        transaction.update(userRef, {
+          'xp': current.totalXp,
+          'level': previousLevel,
+        });
+
         return GamificationUpdateResult(
           progress: current,
           xpAwarded: 0,
@@ -90,19 +160,88 @@ class GamificationFirestoreService {
         );
       }
 
+      // Case 2: This Quest was completed by the legacy system.
+      // Its XP was already awarded to users/{uid}.xp.
+      // Register it without awarding XP again.
+      if (questData['status']?.toString() == 'completed') {
+        final legacyCompletedAt = questData['completedAt'];
+
+        transaction.set(progressRef, current.toMap());
+
+        transaction.set(processedRef, {
+          'questId': questId,
+          'xpReward': (questData['xp'] as num?)?.toInt() ?? 0,
+          'completedAt': legacyCompletedAt is Timestamp
+              ? legacyCompletedAt
+              : Timestamp.fromDate(completedAt),
+          'processedAt': FieldValue.serverTimestamp(),
+          'migratedFromLegacyCompletion': true,
+        });
+
+        transaction.update(userRef, {
+          'xp': current.totalXp,
+          'level': previousLevel,
+        });
+
+        return GamificationUpdateResult(
+          progress: current,
+          xpAwarded: 0,
+          wasDuplicateQuest: true,
+          newlyUnlockedBadges: const [],
+          newlyUnlockedTitles: const [],
+          didLevelUp: false,
+          previousLevel: previousLevel,
+          currentLevel: previousLevel,
+        );
+      }
+
+      // Case 3: A new Quest completion.
+      final xpReward = (questData['xp'] as num?)?.toInt() ?? 0;
+
+      if (xpReward <= 0) {
+        throw StateError('Quest has an invalid XP reward.');
+      }
+
+      final storedCompletedAt = questData['completedAt'];
+
+      final effectiveCompletedAt = storedCompletedAt is Timestamp
+          ? storedCompletedAt.toDate()
+          : completedAt;
+
       final result = GamificationService.awardQuestCompletion(
         currentProgress: current,
         questId: questId,
         xpReward: xpReward,
-        completedAt: completedAt,
+        completedAt: effectiveCompletedAt,
       );
 
+      final currentLevel = GamificationService.getLevelProgress(
+        result.progress.totalXp,
+      ).currentLevel;
+
+      // Complete the Quest and stop its timer.
+      transaction.update(questRef, {
+        'status': 'completed',
+        'completedAt': Timestamp.fromDate(effectiveCompletedAt),
+        'timerStatus': 'paused',
+        'timerUpdatedAt': FieldValue.serverTimestamp(),
+      });
+
+      // Save Gamification progress.
       transaction.set(progressRef, result.progress.toMap());
+
+      // Save the idempotency record.
       transaction.set(processedRef, {
         'questId': questId,
         'xpReward': xpReward,
-        'completedAt': Timestamp.fromDate(completedAt),
+        'completedAt': Timestamp.fromDate(effectiveCompletedAt),
         'processedAt': FieldValue.serverTimestamp(),
+      });
+
+      // Keep the legacy user fields synchronized.
+      transaction.update(userRef, {
+        'xp': result.progress.totalXp,
+        'level': currentLevel,
       });
 
       return result;

@@ -1,11 +1,14 @@
 class LevelConfig {
   LevelConfig._();
 
+  // Kept as a compatibility facade for UserModel and older callers.
+  // These thresholds must match GamificationService.levels, the source
+  // of truth for all XP and Level calculations.
   static const List<int> thresholds = [
-    0, 100, 250, 450, 700, 1000,
-    1400, 1900, 2500, 3200, 4000,
-    4900, 5900, 7000, 8200, 9500,
-    10900, 12400, 14000, 15700,
+    0, 200, 450, 750, 1100, 1500,
+    1950, 2450, 3000, 3600, 4250,
+    4950, 5700, 6500, 7350, 8250,
+    9200, 10200, 11250, 12350,
   ];
 
   static int calculateLevel(int totalXp) {
