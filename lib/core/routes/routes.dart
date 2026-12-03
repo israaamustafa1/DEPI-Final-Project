@@ -1,4 +1,3 @@
-
 import 'package:depi_final_project/core/routes/auth_refresh_notifier.dart';
 import 'package:depi_final_project/features/auth/login/login_screen.dart';
 import 'package:depi_final_project/features/auth/register/register_screen.dart';
@@ -16,14 +15,17 @@ import 'package:depi_final_project/features/welcome/welcome_screen.dart';
 import 'package:depi_final_project/core/widgets/app_bottom_navigation.dart';
 import 'package:depi_final_project/core/widgets/coming_soon_placeholder.dart';
 import 'package:depi_final_project/core/widgets/main_shell_scaffold.dart';
+import 'package:depi_final_project/features/friends/presentation/screens/friend_profile_screen.dart';
+import 'package:depi_final_project/features/friends/presentation/screens/search_users_screen.dart';
+import 'package:depi_final_project/features/auth/data/model/user_model.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:depi_final_project/features/friends/presentation/screens/friends_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/splash/splash_screen.dart';
 
-final GlobalKey<NavigatorState> navigatorKey =
-    GlobalKey<NavigatorState>();
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 class Routes {
   static const String splash = '/';
@@ -45,14 +47,11 @@ class Routes {
   static const String settings = '/settings';
   static const String updatePassword = '/updatePassword';
 
-
+  static const String searchUsers = '/search-users';
+  static const String friendProfile = '/friend-profile';
 
   /// Entry screens that a signed-in user should never see.
-  static const Set<String> _guestOnly = {
-    welcome,
-    login,
-    register,
-  };
+  static const Set<String> _guestOnly = {welcome, login, register};
 
   /// Screens that need an authenticated user.
   static const Set<String> _authRequired = {
@@ -64,6 +63,8 @@ class Routes {
     friends,
     challenges,
     profile,
+    searchUsers,
+    friendProfile,
   };
 
   static final routes = GoRouter(
@@ -90,39 +91,35 @@ class Routes {
     },
 
     routes: [
-      GoRoute(
-        path: splash,
-        builder: (context, state) => SplashScreen(),
-      ),
-      GoRoute(
-        path: welcome,
-        builder: (context, state) => WelcomeScreen(),
-      ),
-      GoRoute(
-        path: register,
-        builder: (context, state) => RegisterScreen(),
-      ),
-      GoRoute(
-        path: login,
-        builder: (context, state) => LoginScreen(),
-      ),
+      GoRoute(path: splash, builder: (context, state) => SplashScreen()),
+      GoRoute(path: welcome, builder: (context, state) => WelcomeScreen()),
+      GoRoute(path: register, builder: (context, state) => RegisterScreen()),
+      GoRoute(path: login, builder: (context, state) => LoginScreen()),
       GoRoute(
         path: resetPassword,
         builder: (context, state) => ForgotPasswordScreen(),
       ),
 
-      GoRoute(
-        path: settings ,
-        builder: (context, state) => SettingsScreen(),
-      ),
+      GoRoute(path: settings, builder: (context, state) => SettingsScreen()),
 
       GoRoute(
-        path: updatePassword ,
+        path: updatePassword,
         builder: (context, state) => UpdatePasswordScreen(),
       ),
 
       GoRoute(
-        path: editProfile ,
+        path: searchUsers,
+        builder: (context, state) => const SearchUsersScreen(),
+      ),
+
+      GoRoute(
+        path: friendProfile,
+        builder: (context, state) =>
+            FriendProfileScreen(friend: state.extra as UserModel),
+      ),
+
+      GoRoute(
+        path: editProfile,
         builder: (context, state) => EditProfileScreen(),
       ),
 
@@ -130,9 +127,7 @@ class Routes {
       // Home, Quests, Friends, Challenges, Profile.
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
-          return MainShellScaffold(
-            navigationShell: navigationShell,
-          );
+          return MainShellScaffold(navigationShell: navigationShell);
         },
         branches: [
           // 0 - Home
@@ -144,8 +139,7 @@ class Routes {
               ),
               GoRoute(
                 path: badges,
-                builder: (context, state) =>
-                    const BadgeCollectionScreen(),
+                builder: (context, state) => const BadgeCollectionScreen(),
               ),
 
               GoRoute(
@@ -170,10 +164,7 @@ class Routes {
             routes: [
               GoRoute(
                 path: friends,
-                builder: (context, state) => ComingSoonPlaceholder(
-                  title: MainTabs.friends.label,
-                  icon: MainTabs.friends.icon,
-                ),
+                builder: (context, state) => const FriendsScreen(),
               ),
             ],
           ),
@@ -200,8 +191,6 @@ class Routes {
               ),
             ],
           ),
-
-
         ],
       ),
 

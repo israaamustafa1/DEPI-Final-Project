@@ -5,10 +5,7 @@ class LevelDefinition {
   final int level;
   final int requiredTotalXp;
 
-  const LevelDefinition({
-    required this.level,
-    required this.requiredTotalXp,
-  });
+  const LevelDefinition({required this.level, required this.requiredTotalXp});
 }
 
 class LevelProgress {
@@ -145,6 +142,8 @@ class GamificationProgress {
 class GamificationUpdateResult {
   final GamificationProgress progress;
   final int xpAwarded;
+  final int questXpReward;
+  final DateTime? questCompletedAt;
   final bool wasDuplicateQuest;
   final List<BadgeDefinition> newlyUnlockedBadges;
   final List<TitleDefinition> newlyUnlockedTitles;
@@ -155,6 +154,8 @@ class GamificationUpdateResult {
   const GamificationUpdateResult({
     required this.progress,
     required this.xpAwarded,
+    required this.questXpReward,
+    required this.questCompletedAt,
     required this.wasDuplicateQuest,
     required this.newlyUnlockedBadges,
     required this.newlyUnlockedTitles,

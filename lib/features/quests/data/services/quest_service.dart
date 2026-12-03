@@ -144,6 +144,59 @@ class QuestService {
       });
     });
   }
+    // Add extra time to an existing quest.
+  Future<void> addQuestTime({
+    required String uid,
+    required String questId,
+    required int addedMinutes,
+    required int remainingSeconds,
+    required String timerStatus,
+  }) async {
+    if (addedMinutes <= 0) {
+      throw Exception('Added time must be greater than zero.');
+    }
+
+    if (remainingSeconds < 0) {
+      throw Exception('Remaining time cannot be negative.');
+    }
+
+    const allowedStatuses = {
+      'idle',
+      'running',
+      'paused',
+      'finished',
+    };
+
+    if (!allowedStatuses.contains(timerStatus)) {
+      throw Exception('Invalid timer status.');
+    }
+
+    final questRef = _col(uid).doc(questId);
+
+    await _db.runTransaction((transaction) async {
+      final snapshot = await transaction.get(questRef);
+
+      if (!snapshot.exists) {
+        throw Exception('Quest not found.');
+      }
+
+      final data = snapshot.data()!;
+
+      if (data['status'] == QuestStatus.completed.name) {
+        throw Exception('Cannot add time to a completed quest.');
+      }
+
+      final currentDuration =
+          (data['durationMinutes'] as num?)?.toInt() ?? 25;
+
+      transaction.update(questRef, {
+        'durationMinutes': currentDuration + addedMinutes,
+        'remainingSeconds': remainingSeconds,
+        'timerStatus': timerStatus,
+        'timerUpdatedAt': Timestamp.now(),
+      });
+    });
+  }
 
   // Delete a quest.
   Future<void> deleteQuest(String uid, String questId) async {

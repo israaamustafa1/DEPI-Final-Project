@@ -138,6 +138,7 @@ class GamificationFirestoreService {
       ).currentLevel;
 
       final questData = questSnapshot.data()!;
+      final processedData = processedSnapshot.data();
 
       // Case 1: This Quest has already been processed by the new system.
       if (processedSnapshot.exists) {
@@ -147,6 +148,17 @@ class GamificationFirestoreService {
           'xp': current.totalXp,
           'level': previousLevel,
         });
+        final storedXpReward =
+            (processedData?['xpReward'] as num?)?.toInt() ??
+            (questData['xp'] as num?)?.toInt() ??
+            0;
+
+        final storedCompletedAt =
+            processedData?['completedAt'] ?? questData['completedAt'];
+
+        final originalCompletedAt = storedCompletedAt is Timestamp
+            ? storedCompletedAt.toDate()
+            : null;
 
         return GamificationUpdateResult(
           progress: current,
@@ -157,6 +169,8 @@ class GamificationFirestoreService {
           didLevelUp: false,
           previousLevel: previousLevel,
           currentLevel: previousLevel,
+          questXpReward: storedXpReward,
+          questCompletedAt: originalCompletedAt,
         );
       }
 
@@ -166,14 +180,20 @@ class GamificationFirestoreService {
       if (questData['status']?.toString() == 'completed') {
         final legacyCompletedAt = questData['completedAt'];
 
+        final legacyXpReward = (questData['xp'] as num?)?.toInt() ?? 0;
+
+        final originalCompletedAt = legacyCompletedAt is Timestamp
+            ? legacyCompletedAt.toDate()
+            : null;
+
         transaction.set(progressRef, current.toMap());
 
         transaction.set(processedRef, {
           'questId': questId,
-          'xpReward': (questData['xp'] as num?)?.toInt() ?? 0,
+          'xpReward': legacyXpReward,
           'completedAt': legacyCompletedAt is Timestamp
               ? legacyCompletedAt
-              : Timestamp.fromDate(completedAt),
+              : null,
           'processedAt': FieldValue.serverTimestamp(),
           'migratedFromLegacyCompletion': true,
         });
@@ -192,6 +212,8 @@ class GamificationFirestoreService {
           didLevelUp: false,
           previousLevel: previousLevel,
           currentLevel: previousLevel,
+          questXpReward: legacyXpReward,
+          questCompletedAt: originalCompletedAt,
         );
       }
 

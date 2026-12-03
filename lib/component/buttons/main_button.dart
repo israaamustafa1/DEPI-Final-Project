@@ -14,6 +14,7 @@ class MainButtons extends StatelessWidget {
     this.borderColor,
     this.icon,
     this.bRadius = 16,
+    this.fontSize = 16,
     required this.onPressed,
   });
 
@@ -25,6 +26,7 @@ class MainButtons extends StatelessWidget {
   final Color? borderColor;
   final SvgPicture? icon;
   final double bRadius;
+  final double fontSize;
   final Function() onPressed;
 
   @override
@@ -39,7 +41,8 @@ class MainButtons extends StatelessWidget {
           backgroundColor: bgColor,
           shape: RoundedRectangleBorder(
             side: BorderSide(
-              color: borderColor ??
+              color:
+                  borderColor ??
                   AppColors.secondaryColor.withValues(alpha: 0.5),
             ),
             borderRadius: BorderRadius.circular(bRadius),
@@ -49,15 +52,12 @@ class MainButtons extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (icon != null) ...[
-              icon!,
-              const Gap(7),
-            ],
+            if (icon != null) ...[icon!, const Gap(7)],
             Text(
               text,
               style: TextStyle(
                 color: textColor,
-                fontSize: 16,
+                fontSize: fontSize,
                 fontWeight: FontWeight.w600,
               ),
             ),

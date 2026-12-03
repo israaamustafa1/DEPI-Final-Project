@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:depi_final_project/features/quests/cubit/quest_cubit.dart';
@@ -20,16 +19,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:gap/gap.dart';
 
 class QuestDetailsScreen extends StatefulWidget {
-  const QuestDetailsScreen({
-    super.key,
-    required this.questId,
-  });
+  const QuestDetailsScreen({super.key, required this.questId});
 
   final String questId;
 
   @override
-  State<QuestDetailsScreen> createState() =>
-      _QuestDetailsScreenState();
+  State<QuestDetailsScreen> createState() => _QuestDetailsScreenState();
 }
 
 class _QuestDetailsScreenState extends State<QuestDetailsScreen> {
@@ -43,9 +38,7 @@ class _QuestDetailsScreenState extends State<QuestDetailsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surfaceContainerColor,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text(
           'Delete quest?',
           style: TextStyle(color: AppColors.whiteColor),
@@ -76,10 +69,7 @@ class _QuestDetailsScreenState extends State<QuestDetailsScreen> {
     }
   }
 
-  Future<void> _edit(
-    BuildContext context,
-    QuestModel quest,
-  ) async {
+  Future<void> _edit(BuildContext context, QuestModel quest) async {
     final cubit = context.read<QuestCubit>();
     final timer = context.read<TimerCubit>();
 
@@ -121,9 +111,7 @@ class _QuestDetailsScreenState extends State<QuestDetailsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surfaceContainerColor,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text(
           'Complete quest?',
           style: TextStyle(color: AppColors.whiteColor),
@@ -148,7 +136,7 @@ class _QuestDetailsScreenState extends State<QuestDetailsScreen> {
       ),
     );
 
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !mounted || !context.mounted) return;
 
     setState(() {
       _isCompleting = true;
@@ -188,9 +176,7 @@ class _QuestDetailsScreenState extends State<QuestDetailsScreen> {
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('This quest has already been completed.'),
-        ),
+        const SnackBar(content: Text('This quest has already been completed.')),
       );
       return;
     }
@@ -219,8 +205,7 @@ class _QuestDetailsScreenState extends State<QuestDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final initialQuest =
-        context.read<QuestCubit>().questById(widget.questId);
+    final initialQuest = context.read<QuestCubit>().questById(widget.questId);
 
     return BlocProvider(
       create: (_) => TimerCubit(
@@ -234,13 +219,9 @@ class _QuestDetailsScreenState extends State<QuestDetailsScreen> {
             } else if (state.action == QuestAction.complete) {
               final completedQuest =
                   context.read<QuestCubit>().questById(widget.questId) ??
-                      initialQuest;
+                  initialQuest;
 
-              _handleCompletion(
-                context,
-                state,
-                completedQuest,
-              );
+              _handleCompletion(context, state, completedQuest);
             }
           } else if (state is QuestActionError) {
             if (mounted && _isCompleting) {
@@ -249,16 +230,15 @@ class _QuestDetailsScreenState extends State<QuestDetailsScreen> {
               });
             }
 
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(state.message)),
-            );
+            ScaffoldMessenger.of(context)
+                .showSnackBar(SnackBar(content: Text(state.message)));
           }
         },
         child: BlocBuilder<QuestCubit, QuestState>(
           builder: (context, state) {
             final quest =
                 context.read<QuestCubit>().questById(widget.questId) ??
-                    initialQuest;
+                initialQuest;
 
             if (quest == null) {
               return Scaffold(
@@ -296,9 +276,7 @@ class _QuestDetailsScreenState extends State<QuestDetailsScreen> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                iconTheme: const IconThemeData(
-                  color: AppColors.whiteColor,
-                ),
+                iconTheme: const IconThemeData(color: AppColors.whiteColor),
                 actions: [
                   IconButton(
                     tooltip: 'Edit quest',
@@ -328,12 +306,7 @@ class _QuestDetailsScreenState extends State<QuestDetailsScreen> {
                   ),
                   SafeArea(
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(
-                        20,
-                        12,
-                        20,
-                        30,
-                      ),
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -494,9 +467,7 @@ class _InfoCard extends StatelessWidget {
             ),
           ],
           const Gap(16),
-          Divider(
-            color: AppColors.outlineColor.withValues(alpha: 0.3),
-          ),
+          Divider(color: AppColors.outlineColor.withValues(alpha: 0.3)),
           const Gap(8),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -587,8 +558,7 @@ class _FocusTimerCardState extends State<_FocusTimerCard>
   bool _didInitialize = false;
   bool _isRestoring = true;
 
-  DateTime _lastFirestoreSave =
-      DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _lastFirestoreSave = DateTime.fromMillisecondsSinceEpoch(0);
 
   @override
   void didChangeDependencies() {
@@ -605,14 +575,11 @@ class _FocusTimerCardState extends State<_FocusTimerCard>
     _restoreTimer();
 
     // Save locally every five seconds.
-    _localSaveTimer = Timer.periodic(
-      const Duration(seconds: 5),
-      (_) {
-        if (!_isRestoring) {
-          _persistTimer();
-        }
-      },
-    );
+    _localSaveTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (!_isRestoring) {
+        _persistTimer();
+      }
+    });
   }
 
   Future<void> _restoreTimer() async {
@@ -620,17 +587,17 @@ class _FocusTimerCardState extends State<_FocusTimerCard>
     if (timer == null) return;
 
     try {
-      final localSeconds =
-          await TimerStorage.getRemainingSeconds(widget.quest.id);
+      final localSeconds = await TimerStorage.getRemainingSeconds(
+        widget.quest.id,
+      );
 
-      final localStatus =
-          await TimerStorage.getStatus(widget.quest.id);
+      final localStatus = await TimerStorage.getStatus(widget.quest.id);
 
-      final localEndTime =
-          await TimerStorage.getEndTime(widget.quest.id);
+      final localEndTime = await TimerStorage.getEndTime(widget.quest.id);
 
-      final localSessionSeconds =
-          await TimerStorage.getSessionSeconds(widget.quest.id);
+      final localSessionSeconds = await TimerStorage.getSessionSeconds(
+        widget.quest.id,
+      );
 
       if (!mounted) return;
 
@@ -671,9 +638,7 @@ class _FocusTimerCardState extends State<_FocusTimerCard>
     }
   }
 
-  Future<void> _persistTimer({
-    bool forceFirestore = false,
-  }) async {
+  Future<void> _persistTimer({bool forceFirestore = false}) async {
     final timer = _timerCubit;
     final questCubit = _questCubit;
 
@@ -697,8 +662,8 @@ class _FocusTimerCardState extends State<_FocusTimerCard>
 
     final now = DateTime.now();
 
-    final shouldSaveFirestore = forceFirestore ||
-        now.difference(_lastFirestoreSave).inSeconds >= 30;
+    final shouldSaveFirestore =
+        forceFirestore || now.difference(_lastFirestoreSave).inSeconds >= 30;
 
     if (!shouldSaveFirestore) return;
 
@@ -743,8 +708,7 @@ class _FocusTimerCardState extends State<_FocusTimerCard>
   void didUpdateWidget(covariant _FocusTimerCard oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if (oldWidget.quest.durationMinutes !=
-        widget.quest.durationMinutes) {
+    if (oldWidget.quest.durationMinutes != widget.quest.durationMinutes) {
       _syncUpdatedDuration();
     }
   }
@@ -806,15 +770,15 @@ class _FocusTimerCardState extends State<_FocusTimerCard>
     await _persistTimer(forceFirestore: true);
   }
 
-  void _addTime(TimerCubit timer) {
+  
+  Future<void> _addTime(TimerCubit timer) async {
     if (widget.quest.isCompleted || _isRestoring) return;
 
     final hoursText = _hoursController.text.trim();
     final minutesText = _minutesController.text.trim();
 
     final hours = hoursText.isEmpty ? 0 : int.tryParse(hoursText);
-    final minutes =
-        minutesText.isEmpty ? 0 : int.tryParse(minutesText);
+    final minutes = minutesText.isEmpty ? 0 : int.tryParse(minutesText);
 
     if (hours == null ||
         minutes == null ||
@@ -832,19 +796,56 @@ class _FocusTimerCardState extends State<_FocusTimerCard>
       return;
     }
 
-    timer.addTime(hours: hours, minutes: minutes);
+    final addedMinutes = (hours * 60) + minutes;
 
-    _hoursController.clear();
-    _minutesController.clear();
+    try {
+      // Add time to the timer first.
+      timer.addTime(hours: hours, minutes: minutes);
 
-    _persistTimer(forceFirestore: true);
+      final currentState = timer.state;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Time added successfully.'),
-      ),
-    );
+      // Save the updated duration and timer state to Firestore.
+      await _questCubit!.addQuestTime(
+        questId: widget.quest.id,
+        addedMinutes: addedMinutes,
+        remainingSeconds: currentState.remainingSeconds,
+        timerStatus: currentState.status.name,
+      );
+
+      if (!mounted) return;
+
+      // Save the updated timer locally.
+      await TimerStorage.save(
+        questId: widget.quest.id,
+        remainingSeconds: currentState.remainingSeconds,
+        status: currentState.status.name,
+        endTime: timer.endTime,
+        sessionSeconds: timer.sessionSeconds,
+      );
+
+      _lastFirestoreSave = DateTime.now();
+
+      _hoursController.clear();
+      _minutesController.clear();
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Time added successfully.'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not save added time: $e'),
+        ),
+      );
+    }
   }
+
 
   Widget _timeInput({
     required String hint,
@@ -859,10 +860,7 @@ class _FocusTimerCardState extends State<_FocusTimerCard>
           decimal: false,
           signed: false,
         ),
-        style: const TextStyle(
-          color: AppColors.whiteColor,
-          fontSize: 14,
-        ),
+        style: const TextStyle(color: AppColors.whiteColor, fontSize: 14),
         decoration: InputDecoration(
           hintText: hint,
           hintStyle: const TextStyle(
@@ -889,9 +887,7 @@ class _FocusTimerCardState extends State<_FocusTimerCard>
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(
-              color: AppColors.tertiaryColor,
-            ),
+            borderSide: const BorderSide(color: AppColors.tertiaryColor),
           ),
         ),
       ),
@@ -1014,7 +1010,7 @@ class _FocusTimerCardState extends State<_FocusTimerCard>
                           height: 48,
                           bRadius: 12,
                           bgColor: AppColors.primaryColor,
-                          onPressed: () => _addTime(timer),
+                          onPressed: () async => await _addTime(timer),
                         ),
                       ),
                     ),
@@ -1026,10 +1022,7 @@ class _FocusTimerCardState extends State<_FocusTimerCard>
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'Adding time will not complete your quest or award XP.',
-                  style: TextStyle(
-                    color: AppColors.outlineColor,
-                    fontSize: 11,
-                  ),
+                  style: TextStyle(color: AppColors.outlineColor, fontSize: 11),
                 ),
               ),
             ],

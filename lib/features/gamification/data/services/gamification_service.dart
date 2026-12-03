@@ -192,11 +192,15 @@ class GamificationService {
       throw ArgumentError.value(questId, 'questId', 'Must not be empty.');
     }
     if (xpReward <= 0) {
-      throw ArgumentError.value(xpReward, 'xpReward', 'Must be greater than 0.');
+      throw ArgumentError.value(
+        xpReward,
+        'xpReward',
+        'Must be greater than 0.',
+      );
     }
 
-    final previousLevel =
-        getLevelProgress(currentProgress.totalXp).currentLevel;
+    final previousLevel = getLevelProgress(currentProgress.totalXp)
+        .currentLevel;
     final activeDate = _dateKey(completedAt);
 
     final previousDate = currentProgress.lastActiveDate;
@@ -227,23 +231,28 @@ class GamificationService {
         ? nextStreak
         : currentProgress.bestStreak;
 
-    final newBadges = badges.where((badge) {
-      if (!badge.isEnabled ||
-          currentProgress.unlockedBadgeIds.contains(badge.id)) {
-        return false;
-      }
-      return (badge.requiredCompletedQuests != null &&
-              newQuestCount >= badge.requiredCompletedQuests!) ||
-          (badge.requiredBestStreak != null &&
-              bestStreak >= badge.requiredBestStreak!) ||
-          (badge.requiredLevel != null &&
-              level.currentLevel >= badge.requiredLevel!);
-    }).toList(growable: false);
+    final newBadges = badges
+        .where((badge) {
+          if (!badge.isEnabled ||
+              currentProgress.unlockedBadgeIds.contains(badge.id)) {
+            return false;
+          }
+          return (badge.requiredCompletedQuests != null &&
+                  newQuestCount >= badge.requiredCompletedQuests!) ||
+              (badge.requiredBestStreak != null &&
+                  bestStreak >= badge.requiredBestStreak!) ||
+              (badge.requiredLevel != null &&
+                  level.currentLevel >= badge.requiredLevel!);
+        })
+        .toList(growable: false);
 
-    final newTitles = titles.where((title) =>
-      !currentProgress.unlockedTitleIds.contains(title.id) &&
-      level.currentLevel >= title.requiredLevel
-    ).toList(growable: false);
+    final newTitles = titles
+        .where(
+          (title) =>
+              !currentProgress.unlockedTitleIds.contains(title.id) &&
+              level.currentLevel >= title.requiredLevel,
+        )
+        .toList(growable: false);
 
     final updated = currentProgress.copyWith(
       totalXp: newTotalXp,
@@ -264,6 +273,8 @@ class GamificationService {
     return GamificationUpdateResult(
       progress: updated,
       xpAwarded: xpReward,
+      questXpReward: xpReward,
+      questCompletedAt: completedAt,
       wasDuplicateQuest: false,
       newlyUnlockedBadges: newBadges,
       newlyUnlockedTitles: newTitles,
