@@ -13,10 +13,12 @@ class MainButtons extends StatelessWidget {
     this.textColor = AppColors.whiteColor,
     this.borderColor,
     this.icon,
+    this.fontSize = 16,
     this.bRadius = 16,
     required this.onPressed,
   });
 
+  final double fontSize;
   final String text;
   final double width;
   final double height;
@@ -57,7 +59,7 @@ class MainButtons extends StatelessWidget {
               text,
               style: TextStyle(
                 color: textColor,
-                fontSize: 16,
+                fontSize: fontSize,
                 fontWeight: FontWeight.w600,
               ),
             ),

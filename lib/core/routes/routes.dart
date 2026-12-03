@@ -4,6 +4,7 @@ import 'package:depi_final_project/features/auth/login/login_screen.dart';
 import 'package:depi_final_project/features/auth/register/register_screen.dart';
 import 'package:depi_final_project/features/auth/reset_password/forgot_password_screen.dart';
 import 'package:depi_final_project/features/dashboard/presentation/dashboard_screen.dart';
+import 'package:depi_final_project/features/friends/presentation/screens/friends_screen.dart';
 import 'package:depi_final_project/features/gamification/presentation/screens/badge_collection_screen.dart';
 import 'package:depi_final_project/features/gamification/presentation/screens/level_rewards_screen.dart';
 import 'package:depi_final_project/features/gamification/presentation/screens/statistics_screen.dart';
@@ -20,6 +21,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/data/model/user_model.dart';
+import '../../features/friends/presentation/screens/friend_profile_screen.dart';
+import '../../features/friends/presentation/screens/friend_requests_screen.dart';
+import '../../features/friends/presentation/screens/search_users_screen.dart';
 import '../../features/splash/splash_screen.dart';
 
 final GlobalKey<NavigatorState> navigatorKey =
@@ -38,12 +43,16 @@ class Routes {
   static const String levelRewards = '/levelRewards';
 
   static const String myQuests = '/my-quests';
-  static const String friends = '/friends';
   static const String challenges = '/challenges';
   static const String profile = '/profile';
   static const String editProfile = '/editProfile';
   static const String settings = '/settings';
   static const String updatePassword = '/updatePassword';
+
+  static const String friends = '/friends';
+  static const String searchUsers = '/searchUsers';
+  static const String friendRequests = '/friendRequests';
+  static const String friendProfile = '/friendProfile';
 
 
 
@@ -126,6 +135,27 @@ class Routes {
         builder: (context, state) => EditProfileScreen(),
       ),
 
+      GoRoute(
+        path: searchUsers,
+        builder: (context, state) => const SearchUsersScreen(),
+      ),
+
+      GoRoute(
+        path: friendRequests,
+        builder: (context, state) => const FriendRequestsScreen(),
+      ),
+
+      GoRoute(
+        path: friendProfile,
+        builder: (context, state) {
+          final friend = state.extra as UserModel;
+
+          return FriendProfileScreen(
+            friend: friend,
+          );
+        },
+      ),
+
       // Main bottom-navigation shell:
       // Home, Quests, Friends, Challenges, Profile.
       StatefulShellRoute.indexedStack(
@@ -170,10 +200,7 @@ class Routes {
             routes: [
               GoRoute(
                 path: friends,
-                builder: (context, state) => ComingSoonPlaceholder(
-                  title: MainTabs.friends.label,
-                  icon: MainTabs.friends.icon,
-                ),
+                builder: (context, state) => FriendsScreen(),
               ),
             ],
           ),
