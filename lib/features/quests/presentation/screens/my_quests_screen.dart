@@ -5,10 +5,12 @@ import 'package:depi_final_project/features/quests/data/model/quest_model.dart';
 import 'package:depi_final_project/features/quests/presentation/screens/create_quest_screen.dart';
 import 'package:depi_final_project/features/quests/presentation/screens/quest_details_screen.dart';
 import 'package:depi_final_project/features/quests/presentation/widgets/quest_card.dart';
+import 'package:depi_final_project/features/challenges/screens/challenge_notifications_screen.dart';
 import 'package:depi_final_project/utils/app_colors.dart';
 import 'package:depi_final_project/component/buttons/main_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:gap/gap.dart';
 
 class MyQuestsScreen extends StatelessWidget {
@@ -176,63 +178,63 @@ class _MyQuestsView extends StatelessWidget {
     );
   }
 
- Widget _item(BuildContext context, QuestModel quest) {
-  return Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (quest.isOverdue) ...[
-          Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 7,
-            ),
-            decoration: BoxDecoration(
-              color: AppColors.errorColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: AppColors.errorColor.withValues(alpha: 0.5),
+  Widget _item(BuildContext context, QuestModel quest) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (quest.isOverdue) ...[
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 7,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.errorColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: AppColors.errorColor.withValues(alpha: 0.5),
+                ),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.warning_amber_rounded,
+                    color: AppColors.errorColor,
+                    size: 16,
+                  ),
+                  Gap(6),
+                  Text(
+                    'OVERDUE · Deadline passed',
+                    style: TextStyle(
+                      color: AppColors.errorColor,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
             ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.warning_amber_rounded,
-                  color: AppColors.errorColor,
-                  size: 16,
-                ),
-                Gap(6),
-                Text(
-                  'OVERDUE · Deadline passed',
-                  style: TextStyle(
-                    color: AppColors.errorColor,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
+          ],
+
+          QuestCard(
+            quest: quest,
+            onTap: () {
+              if (quest.isCompleted) return;
+
+              _open(
+                context,
+                QuestDetailsScreen(questId: quest.id),
+              );
+            },
           ),
         ],
-
-        QuestCard(
-          quest: quest,
-          onTap: () {
-            if (quest.isCompleted) return;
-
-            _open(
-              context,
-              QuestDetailsScreen(questId: quest.id),
-            );
-          },
-        ),
-      ],
-    ),
-  );
-}
+      ),
+    );
+  }
 
   PreferredSizeWidget _buildAppBar(BuildContext context) {
     return AppBar(
@@ -272,7 +274,27 @@ class _MyQuestsView extends StatelessWidget {
         IconButton(
           tooltip: 'Notifications',
           onPressed: () {
-            _showComingSoon(context, 'Notifications');
+            final currentUser = FirebaseAuth.instance.currentUser;
+
+            if (currentUser == null) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Please log in to view notifications',
+                  ),
+                ),
+              );
+              return;
+            }
+
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ChallengeNotificationsScreen(
+                  currentUserId: currentUser.uid,
+                ),
+              ),
+            );
           },
           icon: const Icon(
             Icons.notifications_none,
