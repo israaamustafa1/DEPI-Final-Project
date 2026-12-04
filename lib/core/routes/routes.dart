@@ -20,6 +20,8 @@ import 'package:depi_final_project/features/friends/presentation/screens/search_
 import 'package:depi_final_project/features/auth/data/model/user_model.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:depi_final_project/features/friends/presentation/screens/friends_screen.dart';
+import 'package:depi_final_project/features/challenges/screens/challenges_screen.dart';
+import 'package:depi_final_project/features/challenges/services/challenge_service.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -174,10 +176,7 @@ class Routes {
             routes: [
               GoRoute(
                 path: challenges,
-                builder: (context, state) => ComingSoonPlaceholder(
-                  title: MainTabs.challenges.label,
-                  icon: MainTabs.challenges.icon,
-                ),
+                builder: (context, state) => ChallengesScreen(currentUserId: FirebaseAuth.instance.currentUser?.uid ?? "", challengeService: ChallengeService()),
               ),
             ],
           ),

@@ -5,8 +5,8 @@ import 'package:depi_final_project/features/gamification/data/models/gamificatio
 import 'package:depi_final_project/features/gamification/data/services/gamification_firestore_service.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:depi_final_project/services/challenge_service.dart';
-import 'package:depi_final_project/screens/challenges/challenges_screen.dart';
+import 'package:depi_final_project/features/challenges/services/challenge_service.dart';
+import 'package:depi_final_project/features/challenges/screens/challenges_screen.dart';
 
 
 import '../../../auth/data/model/user_model.dart';

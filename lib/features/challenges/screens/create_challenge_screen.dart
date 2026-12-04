@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../services/challenge_service.dart';
-import '../../services/challenge_stubs.dart';
+import '../services/challenge_service.dart';
+import '../services/challenge_stubs.dart';
 import 'cosmic_theme.dart';
 
 class CreateChallengeScreen extends StatefulWidget {

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../models/challenge.dart';
+import '../models/challenge.dart';
 import 'cosmic_theme.dart';
 
 class ChallengeResultScreen extends StatelessWidget {

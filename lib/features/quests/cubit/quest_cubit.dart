@@ -9,7 +9,7 @@ import 'package:depi_final_project/features/gamification/data/services/gamificat
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:depi_final_project/services/challenge_service.dart';
+import 'package:depi_final_project/features/challenges/services/challenge_service.dart';
 
 class QuestCubit extends Cubit<QuestState> {
   QuestCubit() : super(QuestInitial());

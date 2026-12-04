@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../models/challenge.dart';
-import '../../services/challenge_service.dart';
+import '../models/challenge.dart';
+import '../services/challenge_service.dart';
 import 'challenge_details_screen.dart';
 import 'create_challenge_screen.dart';
 import 'cosmic_theme.dart';

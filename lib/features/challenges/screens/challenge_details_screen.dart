@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../models/challenge.dart';
-import '../../services/challenge_service.dart';
+import '../models/challenge.dart';
+import '../services/challenge_service.dart';
 import 'challenge_result_screen.dart';
 import 'cosmic_theme.dart';
 
