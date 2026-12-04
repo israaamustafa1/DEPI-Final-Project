@@ -107,7 +107,7 @@ class WelcomeScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                Spacer(),
+                Gap(12),
                 MainButtons(
                   text: 'Get Started',
                   onPressed: () {
